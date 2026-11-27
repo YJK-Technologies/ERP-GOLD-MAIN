@@ -32210,7 +32210,7 @@ const authorizeReceivedGoods = async (req, res) => {
     });
   }
 
-  try {
+  try { 
     const pool = await connection.connectToDatabase();
 
     // Store all authorized results
