@@ -16134,7 +16134,7 @@ const AddJournalHdr = async (req, res) => {
       .input("datetime2", sql.NVarChar, datetime2)
       .input("datetime3", sql.NVarChar, datetime3)
       .input("datetime4", sql.NVarChar, datetime4)
-      .query(`EXEC [sp_journal_hdr_test] @mode,@journal_no,@company_code,@location_code,@transaction_date,@created_by,'',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL
+      .query(`EXEC [sp_journal_hdr] @mode,@journal_no,@company_code,@location_code,@transaction_date,@created_by,'',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL
 `)
 
     if (result.recordset.length > 0) {
@@ -16159,7 +16159,7 @@ const JournaDeleteHdr = async (req, res) => {
       .input("journal_no", journal_no)
       .input("company_code", company_code)
       .input("location_code", location_code)
-      .query(`EXEC [sp_journal_hdr_test] 'D',@journal_no,@company_code,@location_code,'','','',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL`);
+      .query(`EXEC [sp_journal_hdr] 'D',@journal_no,@company_code,@location_code,'','','',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL`);
     res.status(200).json("Journal Header deleted successfully");
   }
   catch (err) {
@@ -16182,7 +16182,7 @@ const JournalUpdateHdr = async (req, res) => {
       .input("transaction_date", sql.NVarChar, transaction_date)
       .input("modified_by", sql.NVarChar, modified_by)
 
-      .query(`EXEC [sp_journal_hdr_test] @mode,@journal_no,@company_code,@location_code,@transaction_date,'',@modified_by,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL
+      .query(`EXEC [sp_journal_hdr] @mode,@journal_no,@company_code,@location_code,@transaction_date,'',@modified_by,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL
 `);
     res.json({ success: true, message: "Data inserted successfully" });
   } catch (err) {
@@ -16194,7 +16194,7 @@ const JournalUpdateHdr = async (req, res) => {
 const GetAllJournalHdr = async (req, res) => {
   try {
     await connection.connectToDatabase();
-    const result = await sql.query(`EXEC [sp_journal_hdr_test] 'A','','','','','',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL
+    const result = await sql.query(`EXEC [sp_journal_hdr] 'A','','','','','',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL
 
 `);
 
@@ -16241,7 +16241,7 @@ const AddJournalDetails = async (req, res) => {
       .input("datetime3", sql.NVarChar, datetime3)
       .input("datetime4", sql.NVarChar, datetime4)
       .query(
-        `EXEC [sp_journal_details_test] @mode,@journal_no,@company_code,@location_code,@transaction_date,@transaction_type,@original_accountcode,
+        `EXEC [sp_journal_details] @mode,@journal_no,@company_code,@location_code,@transaction_date,@transaction_type,@original_accountcode,
         @contra_accountCode,@journal_amount,@Item_SNo,@narration1,@narration2,@narration3,@narration4,'',@created_by,'',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL
 
 
@@ -16271,7 +16271,7 @@ const getJournalSC = async (req, res) => {
       .input("contra_accountCode", sql.NVarChar, contra_accountCode)
       .input("company_code", sql.NVarChar, company_code)
       .input("location_code", sql.NVarChar, location_code)
-      .query(`EXEC [sp_journal_details_test] @mode,@journal_no,@company_code,@location_code,@transaction_date,@transaction_type,@original_accountcode,
+      .query(`EXEC [sp_journal_details] @mode,@journal_no,@company_code,@location_code,@transaction_date,@transaction_type,@original_accountcode,
         @contra_accountCode,0,0,'','','','','','','',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL
     `);
 
@@ -16297,7 +16297,7 @@ const JournalDeletedet = async (req, res) => {
       .input("journal_no", journal_no)
       .input("company_code", company_code)
       .input("location_code", location_code)
-      .query(`EXEC [sp_journal_details_test] 'D',@journal_no,@company_code,@location_code,'','','','',0,0,'','','','','','','',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL`);
+      .query(`EXEC [sp_journal_details] 'D',@journal_no,@company_code,@location_code,'','','','',0,0,'','','','','','','',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL`);
 
     res.status(200).json("Journal Data deleted successfully");
   } catch (err) {
@@ -16310,7 +16310,7 @@ const JournalDeletedet = async (req, res) => {
 const GetAllJournalDet = async (req, res) => {
   try {
     await connection.connectToDatabase();
-    const result = await sql.query(`EXEC [sp_journal_details_test] 'A','','','','','','',0,0,'','','','','','','',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL
+    const result = await sql.query(`EXEC [sp_journal_details] 'A','','','','','','',0,0,'','','','','','','',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL
 
 `);
 
@@ -17001,7 +17001,7 @@ const Journalsearch = async (req, res) => {
       .input("company_code", sql.NVarChar, company_code)
       .input("location_code", sql.NVarChar, location_code)
       .input("transaction_date", sql.NVarChar, transaction_date)
-      .query(`EXEC [sp_journal_hdr_test] 'sc',@journal_no,@company_code,@location_code,'','','',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL
+      .query(`EXEC [sp_journal_hdr] 'sc',@journal_no,@company_code,@location_code,'','','',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL
 `);
     if (result.recordset.length > 0) {
       res.status(200).json(result.recordset);
