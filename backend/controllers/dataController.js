@@ -34183,6 +34183,8 @@ const Item_Category_MasterInsert = async (req, res) => {
     Source_System,
     Sync_Status,
     company_code,
+    product_count,
+    category_slug,
     created_by
   } = req.body;
 
@@ -34218,9 +34220,11 @@ const Item_Category_MasterInsert = async (req, res) => {
       .input("Source_System", sql.NVarChar, Source_System)
       .input("Sync_Status", sql.NVarChar, Sync_Status)
       .input("company_code", sql.NVarChar, company_code)
+      .input("product_count", sql.NVarChar, product_count)
+      .input("category_slug", sql.NVarChar, category_slug)
       .input("created_by", sql.NVarChar, created_by)
-      .query(`EXEC sp_Item_Category_Master  @mode, @Item_Category_ID, @Item_Category_Code, @Item_Category_Name,@Item_Category_Description, @Item_Category_Image,
-      @Region_Code, @Country_Code, @Is_Active, @Is_Deleted,@Is_Default, @Display_Order, @Record_Version,@Row_GUID, @Source_System, @Sync_Status,'', @company_code, @created_by, '', '', ''`);
+      .query(`EXEC sp_Item_Category_Master_test  @mode, @Item_Category_ID, @Item_Category_Code, @Item_Category_Name,@Item_Category_Description, @Item_Category_Image,
+      @Region_Code, @Country_Code, @Is_Active, @Is_Deleted,@Is_Default, @Display_Order, @Record_Version,@Row_GUID, @Source_System, @Sync_Status,'', @company_code, @product_count, @category_slug, @created_by, '', '', ''`);
 
     return res.status(200).json({ success: true, message: 'Data inserted successfully' });
   } catch (err) {
@@ -34241,7 +34245,9 @@ const Item_Category_MasterUpdate = async (req, res) => {
     Record_Version,
     status,
     modified_by,
-    Keyfield
+    Keyfield,
+    product_count,
+    category_slug,
   } = req.body;
 
 
@@ -34268,9 +34274,11 @@ const Item_Category_MasterUpdate = async (req, res) => {
       .input("Record_Version", sql.Int, Record_Version)
       .input("Keyfield", sql.NVarChar, Keyfield)
       .input("company_code", sql.NVarChar, company_code)
+      .input("product_count", sql.NVarChar, product_count)
+      .input("category_slug", sql.NVarChar, category_slug)
       .input("modified_by", sql.NVarChar, modified_by)
-      .query(`EXEC sp_Item_Category_Master @mode,'',@Item_Category_Code,@Item_Category_Name,@Item_Category_Description,@Item_Category_Image,
-        @Region_Code,@Country_Code,@Is_Active,0,@Is_Default,@Display_Order,@Record_Version,'','',0,@Keyfield,@company_code,'','',@modified_by,''`);
+      .query(`EXEC sp_Item_Category_Master_test @mode,'',@Item_Category_Code,@Item_Category_Name,@Item_Category_Description,@Item_Category_Image,
+        @Region_Code,@Country_Code,@Is_Active,0,@Is_Default,@Display_Order,@Record_Version,'','',0,@Keyfield,@company_code, @product_count, @category_slug,'','',@modified_by,''`);
 
     res.status(200).json("Updated successfully");
 
@@ -34294,7 +34302,7 @@ const Item_Category_MasterDelete = async (req, res) => {
         .input("mode", sql.NVarChar, "D")
         .input("Keyfield", sql.NVarChar, keyfield)
         .input("modified_by", sql.NVarChar, modified_by)
-        .query(`EXEC sp_Item_Category_Master @mode, '', '', '', '', '', '', '', 0, 0, 0, 0, '', '','', '',@Keyfield,'', '','', @modified_by, ''`);
+        .query(`EXEC sp_Item_Category_Master_test @mode, '', '', '', '', '', '', '', 0, 0, 0, 0, '', '','', '',@Keyfield,'',0,'', '','', @modified_by, ''`);
     }
 
     res.status(200).json({
@@ -34327,7 +34335,7 @@ const Categorysearch = async (req, res) => {
       .input("Is_Default", sql.NVarChar, Is_Default)
       .input("Is_Active", sql.NVarChar, Is_Active)
       .input("Display_Order", sql.NVarChar, Display_Order)
-      .query(`EXEC sp_Item_Category_Master @mode,'',@Item_Category_Code,@Item_Category_Name,@Item_Category_Description,'',@Region_Code,'',@Is_Active,0,@Is_Default,@Display_Order,'','','','','',@company_code,'','','',''`);
+      .query(`EXEC sp_Item_Category_Master_test @mode,'',@Item_Category_Code,@Item_Category_Name,@Item_Category_Description,'',@Region_Code,'',@Is_Active,0,@Is_Default,@Display_Order,'','','','','',@company_code,0,'','','','',''`);
 
     if (result.recordset.length > 0) {
       res.status(200).json(result.recordset);
@@ -34350,7 +34358,7 @@ const CategoryFetch = async (req, res) => {
       .request()
       .input("mode", sql.NVarChar, "IC")
       .input("company_code", sql.NVarChar, company_code)
-      .query(`EXEC sp_Item_Category_Master @mode,'','','','','','','',0,0,0,0,'','','','','',@company_code,'','','',''`);
+      .query(`EXEC sp_Item_Category_Master_test @mode,'','','','','','','',0,0,0,0,'','','','','',@company_code,0,'','','','',''`);
 
     if (result.recordset.length > 0) {
       res.status(200).json(result.recordset);
@@ -34396,10 +34404,12 @@ const Item_Category_MasterUpdateRow = async (req, res) => {
         .input("Display_Order", sql.Int, row.Display_Order)
         .input("Record_Version", sql.Int, row.Record_Version)
         .input("Keyfield", sql.NVarChar, row.Keyfield)
+        .input("product_count", sql.NVarChar, row.product_count)
+        .input("category_slug", sql.NVarChar, row.category_slug)
         .input("company_code", sql.NVarChar, req.headers['company_code'])
         .input("modified_by", sql.NVarChar, req.headers["modified-by"])
-        .query(`EXEC sp_Item_Category_Master @mode,'',@Item_Category_Code,@Item_Category_Name,@Item_Category_Description,@Item_Category_Image,
-        @Region_Code,@Country_Code,@Is_Active,0,@Is_Default,@Display_Order,@Record_Version,'','',0,@Keyfield,@company_code,'','',@modified_by,''`);
+        .query(`EXEC sp_Item_Category_Master_test @mode,'',@Item_Category_Code,@Item_Category_Name,@Item_Category_Description,@Item_Category_Image,
+        @Region_Code,@Country_Code,@Is_Active,0,@Is_Default,@Display_Order,@Record_Version,'','',0,@Keyfield,@company_code,@product_count, @category_slug,'','',@modified_by,''`);
     }
 
     res.status(200).json("Item Category rows updated successfully");
@@ -34421,7 +34431,7 @@ const getCategoryData = async (req, res) => {
       .input("mode", sql.NVarChar, "GCD")
       .input("company_code", sql.NVarChar, company_code)
       .input("Keyfield", sql.NVarChar, Keyfield)
-      .query(`EXEC sp_Item_Category_Master @mode,'','','','','','','',0,0,0,0,'','','','',@Keyfield,@company_code,'','','',''`);
+      .query(`EXEC sp_Item_Category_Master_test @mode,'','','','','','','',0,0,0,0,'','','','',@Keyfield,@company_code,0,'','','','',''`);
 
     if (result.recordset.length > 0) {
       res.status(200).json(result.recordset);
