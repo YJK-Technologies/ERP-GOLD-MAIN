@@ -606,7 +606,7 @@ function CustomerDetGrid() {
       },
     },
     {
-      headerName: "Office Type",
+      headerName: "Address Type",
       field: "office_type",
       editable: true,
       cellStyle: { textAlign: "left" },
