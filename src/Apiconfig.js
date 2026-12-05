@@ -3,4 +3,4 @@ const config = {
     // apiBaseUrl: 'http://localhost:5499'
   };  
   
-  module.exports = config;
+module.exports = config;
