@@ -40,6 +40,7 @@ const UnplannedIssued = () => {
   const [globalItem, setGlobalItem] = useState(null)
   const [issuedType, setIssuedType] = useState('');
   const [issuedDate, setIssuedDate] = useState('');
+  const [Reference_no, setReference_no] = useState('');
   const [issuedId, setIssuedId] = useState('');
   const [issuedDrop, setIssuedDrop] = useState([]);
   const [selectedIssued, setSelectedIssued] = useState(null);
@@ -801,7 +802,7 @@ const UnplannedIssued = () => {
 
   //CODE TO SAVE INVENTORY RETURN 
   const handleSaveButtonClick = async () => {
-    if (!issuedDate || !issuedType) {
+    if (!issuedDate || !issuedType ) {
       setError(" ");
       toast.warning("Missing required fields");
       return;
@@ -832,6 +833,7 @@ const UnplannedIssued = () => {
         location_code: sessionStorage.getItem("selectedLocationCode"),
         DateIssued: issuedDate,
         Issued_Type: issuedType,
+        Reference_no : Reference_no,
         created_by: sessionStorage.getItem('selectedUserCode')
       };
 
@@ -1038,6 +1040,7 @@ const UnplannedIssued = () => {
           const item = searchData.Header[0];
           setIssuedDate(formatDate(item.DateIssued));
           setIssuedId(item.IssuanceID);
+          setReference_no(item.Reference_no);
           const selectedIssued = filteredOptionIssued.find(option => option.value === item.Issued_Type);
           setSelectedIssued(selectedIssued);
 
@@ -1045,6 +1048,7 @@ const UnplannedIssued = () => {
           console.log("Header Data is empty or not found");
           setIssuedDate('');
           setIssuedId('');
+          setReference_no('');
           setIssuedType('')
         }
 
@@ -1064,13 +1068,14 @@ const UnplannedIssued = () => {
               actionTaken: item.ActionTaken,
               notes: item.Notes,
               serialno: item.Serial_No
+              
             };
           });
 
           setRowData(updatedRowData);
         } else {
           console.log("Detail Data is empty or not found");
-          setRowData([{ serialNumber: 1, itemCode: '', itemName: '', warehouse: '', department: '', quantityIssued: '', reasonForIssuance: '', issuedBy: '', approvalStatus: '', actionTaken: '', notes: '' }]);
+          setRowData([{ serialNumber: 1, itemCode: '', itemName: '', warehouse: '', department: '', quantityIssued: '', reasonForIssuance: '', issuedBy: '', approvalStatus: '', actionTaken: '', notes: '', serialno: '', Reference_no: '' }]);
         }
 
         console.log("data fetched successfully")
@@ -1080,7 +1085,7 @@ const UnplannedIssued = () => {
         setIssuedDate('');
         setIssuedId('');
         setIssuedType('');
-        setRowData([{ serialNumber: 1, itemCode: '', itemName: '', warehouse: '', department: '', quantityIssued: '', reasonForIssuance: '', issuedBy: '', approvalStatus: '', actionTaken: '', notes: '' }]);
+        setRowData([{ serialNumber: 1, itemCode: '', itemName: '', warehouse: '', department: '', quantityIssued: '', reasonForIssuance: '', issuedBy: '', approvalStatus: '', actionTaken: '', notes: '', serialno: '', Reference_no: '' }]);
 
       } else {
         const errorResponse = await response.json();
@@ -1178,7 +1183,7 @@ const UnplannedIssued = () => {
     setShowExcelButton(true);
     setShowAsterisk(true);
     if (data && data.length > 0) {
-      const [{ IssuanceID, DateIssued, Issued_Type }] = data;
+      const [{ IssuanceID, DateIssued, Issued_Type,Reference_no }] = data;
 
       const issuedId = document.getElementById('issuedId');
       if (issuedId) {
@@ -1192,6 +1197,14 @@ const UnplannedIssued = () => {
       if (issuedDate) {
         issuedDate.value = DateIssued;
         setIssuedDate(formatDate(DateIssued));
+      } else {
+        console.error('issuedDate element not found');
+      }
+
+       const ReferenceNo = document.getElementById('ReferenceNo');
+      if (ReferenceNo) {
+        ReferenceNo.value = Reference_no;
+        setReference_no((Reference_no));
       } else {
         console.error('issuedDate element not found');
       }
@@ -1707,6 +1720,21 @@ const UnplannedIssued = () => {
                 </div>
               </div>
             </div>
+            <div className="col-md-3 form-group mb-2" >
+              <label for="">Reference No</label>
+              <div class="exp-form-floating" >
+                <input
+                  id="ReferenceNo"
+                  className="exp-input-field form-control"
+                  type="text"
+                  placeholder=""
+                  required
+                  title='Enter the Reference number'
+                  value={Reference_no}
+                  onChange={(e) => setReference_no(e.target.value)}
+                />
+              </div>
+            </div>
             <div className="col-md-3 form-group">
               <div class="exp-form-floating">
                 <div class="d-flex justify-content-start">
@@ -1730,7 +1758,6 @@ const UnplannedIssued = () => {
                   </div>
                 </div>
               </div>
-
             </div>
             <div className="col-md-3 form-group mb-2">
               <label for="">Default Warehouse</label>
