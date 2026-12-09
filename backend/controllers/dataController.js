@@ -627,7 +627,7 @@ const getCompanyno = async (req, res) => {
   try {
     await connection.connectToDatabase();
     const result = await sql.query(
-      `EXEC sp_company_info 'F','', ' ', '', '', '', '', '',  '', '' , '', '', '','',  '','','','','',null,NULL, NULL,NULL,NULL,NULL,NULL,NULL,NULL,null,null,null`
+      `EXEC sp_company_info 'F','', ' ', '', '', '', '', '',  '', '' , '', '', '','',  '','','','','',null,NULL, ,'',NULL,NULL,NULL,NULL,NULL,NULL,NULL,null,null,null`
     );
 
     res.json(result.recordset);
@@ -12624,7 +12624,7 @@ const getUserRole = async (req, res) => {
 const getAllInventoryReceiptsDetails = async (req, res) => {
   try {
     await connection.connectToDatabase();
-    const result = await sql.query(`EXEC sp_InventoryReceipts_Details 'A','','','','','','','',0,'','','',0,'','','','','','',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL`);
+    const result = await sql.query(`EXEC sp_InventoryReceipts_Details 'A','','','','','','','',0,'','','',0,'','','','','','','',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL`);
 
     res.json(result.recordset);
   } catch (err) {
@@ -12637,7 +12637,7 @@ const getAllInventoryReceiptsDetails = async (req, res) => {
 const addInventoryReceiptsDetails = async (req, res) => {
   const {
     company_code, location_code, ReceiptID, DateReceived, Warehouse, Supplier, PurchaseOrderID, ItemSNo, ItemCode, ItemName, Serial_No, QuantityReceived, Condition, ReceivedBy, ApprovalStatus, Notes,
-    created_by, modified_by, tempstr1, tempstr2, tempstr3, tempstr4, datetime1, datetime2, datetime3, datetime4 } = req.body;
+    Item_BaseUOM,created_by, modified_by, tempstr1, tempstr2, tempstr3, tempstr4, datetime1, datetime2, datetime3, datetime4 } = req.body;
   let pool;
   try {
     pool = await sql.connect(dbConfig);
@@ -12660,6 +12660,7 @@ const addInventoryReceiptsDetails = async (req, res) => {
       .input("ReceivedBy", sql.VarChar, ReceivedBy)
       .input("ApprovalStatus", sql.VarChar, ApprovalStatus)
       .input("Notes", sql.Text, Notes)
+      .input("Item_BaseUOM", sql.Text, Item_BaseUOM)
       .input("created_by", sql.VarChar, created_by)
       .input("modified_by", sql.VarChar, modified_by)
       .input("tempstr1", sql.VarChar, tempstr1)
@@ -12671,7 +12672,7 @@ const addInventoryReceiptsDetails = async (req, res) => {
       .input("datetime3", sql.VarChar, datetime3)
       .input("datetime4", sql.VarChar, datetime4)
       .query(`EXEC sp_InventoryReceipts_Details @mode,@company_code,@location_code,@ReceiptID,@DateReceived,@Warehouse,@Supplier,@PurchaseOrderID,@ItemSNo,@ItemCode,@ItemName,@Serial_No,@QuantityReceived,
-        @Condition,@ReceivedBy,@ApprovalStatus,@Notes,@created_by,@modified_by,@tempstr1,@tempstr2,@tempstr3,@tempstr4,@datetime1,@datetime2,@datetime3,@datetime4`);
+        @Condition,@ReceivedBy,@ApprovalStatus,@Notes,@Item_BaseUOM,@created_by,@modified_by,@tempstr1,@tempstr2,@tempstr3,@tempstr4,@datetime1,@datetime2,@datetime3,@datetime4`);
     res.json({ success: true, message: "Data inserted successfully" });
   } catch (err) {
     console.error("Error", err);
@@ -12688,7 +12689,7 @@ const deleteInventoryReceiptsDetails = async (req, res) => {
       .input("ReceiptID", ReceiptID)
       .input("company_code", company_code)
       .input("location_code", location_code)
-      .query(`EXEC sp_InventoryReceipts_Details 'D',@company_code,@location_code,@ReceiptID,'','','','',0,'','','',0,'','','','','','',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL`);
+      .query(`EXEC sp_InventoryReceipts_Details 'D',@company_code,@location_code,@ReceiptID,'','','','',0,'','','',0,'','','','','','','',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL`);
     res.status(200).json("Inventory Receipt Detail deleted successfully");
   } catch (err) {
     console.error("Error", err);
@@ -13233,7 +13234,7 @@ const inventoryIssuanceAll = async (req, res) => {
 const addInventoryIssuancedetails = async (req, res) => {
   const {
     company_code, location_code, IssuanceID, DateIssued, Warehouse, Department, ItemSNo, ItemCode, ItemName, Serial_No, QuantityIssued, ReasonForIssuance,
-    IssuedBy, ApprovalStatus, ActionTaken, Notes, created_by, modified_by,
+    IssuedBy, ApprovalStatus, ActionTaken, Notes, Item_BaseUOM, created_by, modified_by,
     tempstr1, tempstr2, tempstr3, tempstr4, datetime1, datetime2, datetime3, datetime4,
 
   } = req.body;
@@ -13259,6 +13260,7 @@ const addInventoryIssuancedetails = async (req, res) => {
       .input("ApprovalStatus", sql.VarChar, ApprovalStatus)
       .input("ActionTaken", sql.NVarChar, ActionTaken)
       .input("Notes", sql.NVarChar, Notes)
+      .input("Item_BaseUOM", sql.Text, Item_BaseUOM)
       .input("created_by", sql.NVarChar, created_by)
       .input("modified_by", sql.NVarChar, modified_by)
       .input("tempstr1", sql.NVarChar, tempstr1)
@@ -13270,7 +13272,7 @@ const addInventoryIssuancedetails = async (req, res) => {
       .input("datetime3", sql.NVarChar, datetime3)
       .input("datetime4", sql.NVarChar, datetime4)
       .query(`EXEC sp_InventoryIssuances_details @mode,@company_code,@location_code,@IssuanceID,@DateIssued,@Warehouse,@Department,@ItemSNo,@ItemCode,@ItemName,@Serial_No,@QuantityIssued,@ReasonForIssuance,
-            @IssuedBy,@ApprovalStatus,@ActionTaken,@Notes,@created_by,@modified_by,
+            @IssuedBy,@ApprovalStatus,@ActionTaken,@Notes,@Item_BaseUOM,@created_by,@modified_by,
             @tempstr1,@tempstr2,@tempstr3,@tempstr4,@datetime1,@datetime2,@datetime3,@datetime4`);
     res.json({ success: true, message: "Data inserted successfully" });
   } catch (err) {
@@ -13291,7 +13293,7 @@ const InventoryIssuanceDeleteDetailData = async (req, res) => {
       .input("location_code", sql.NVarChar, location_code)
       .input("IssuanceID", sql.NVarChar, IssuanceID)
       .query(`EXEC sp_InventoryIssuances_details @mode,@company_code,@location_code,@IssuanceID,'','','','',0,'','',0,'',
-            '','','','','','',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL`);
+            '','','','','','','',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL`);
     res.status(200).json(" InventoryIssuance deleted successfully");
   } catch (err) {
     console.error("Error", err);
@@ -13310,7 +13312,7 @@ const getAllInventoryIssuancedetailData = async (req, res) => {
       .input("company_code", sql.NVarChar, company_code)
       .input("location_code", sql.NVarChar, location_code)
       .query(`EXEC sp_InventoryIssuances_details 'A',@company_code,@location_code,'','','','',0,'','','',0,'',
-            '','','','','','',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL`);
+            '','','','','','','',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL`);
 
     res.json(result.recordset);
   } catch (err) {

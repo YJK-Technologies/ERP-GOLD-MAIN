@@ -302,6 +302,7 @@ export default function InventoryReceiptItemPopup({ open, handleClose, handleIte
     // Only active item will reach here       
     const selectedData = selectedRows.map(row => ({
       itemCode: row.Item_code,
+      Item_BaseUOM: row.Item_BaseUOM,
       itemName: row.Item_name,
       unitWeight: row.Item_wigh,
       purchaseAmt: row.Item_std_purch_price,
@@ -328,6 +329,7 @@ export default function InventoryReceiptItemPopup({ open, handleClose, handleIte
     const selectedData = [{
       itemCode: row.Item_code,
       itemName: row.Item_name,
+      Item_BaseUOM: row.Item_BaseUOM,
       unitWeight: row.Item_wigh,
       purchaseAmt: row.Item_std_purch_price,
       taxType: row.Item_purch_tax_type,

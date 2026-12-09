@@ -361,6 +361,7 @@ const UnplannedIssued = () => {
               return {
                 ...row,
                 itemCode: matchedItem.Item_code,
+                Item_BaseUOM: matchedItem.Item_BaseUOM,
                 itemName: matchedItem.Item_name,
                 unitWeight: matchedItem.Item_wigh,
                 purchaseAmt: matchedItem.Item_std_purch_price,
@@ -596,6 +597,13 @@ const UnplannedIssued = () => {
         );
       },
     },
+            {
+          headerName: 'Item_BaseUOM',
+          field: 'Item_BaseUOM',
+          editable: !showExcelButton,
+          filter: true,
+          sortable: false
+        },
     {
       headerName: 'Warehouse',
       field: 'warehouse',
@@ -711,6 +719,7 @@ const UnplannedIssued = () => {
         console.log("if", existingItemWithSameCode);
         existingItemWithSameCode.itemCode = item.itemCode;
         existingItemWithSameCode.itemName = item.itemName;
+        existingItemWithSameCode.Item_BaseUOM = item.Item_BaseUOM;
         existingItemWithSameCode.unitWeight = item.unitWeight;
         existingItemWithSameCode.purchaseAmt = item.purchaseAmt;
         existingItemWithSameCode.taxType = item.taxType;
@@ -875,6 +884,7 @@ const UnplannedIssued = () => {
           ItemSNo: row.serialNumber,
           ItemCode: row.itemCode,
           ItemName: row.itemName,
+          Item_BaseUOM: row.Item_BaseUOM,
           Serial_No: row.serialno,
           QuantityIssued: Number(row.quantityIssued),
           ReasonForIssuance: row.reasonForIssuance,
