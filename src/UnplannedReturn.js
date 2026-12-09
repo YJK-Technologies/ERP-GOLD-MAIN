@@ -324,6 +324,7 @@ const UnplannedReturn = () => {
                 ...row,
                 itemCode: matchedItem.Item_code,
                 itemName: matchedItem.Item_name,
+                Item_BaseUOM: matchedItem.Item_BaseUOM,
                 unitWeight: matchedItem.Item_wigh,
                 purchaseAmt: matchedItem.Item_std_purch_price,
                 taxType: matchedItem.Item_purch_tax_type,
@@ -555,6 +556,13 @@ const UnplannedReturn = () => {
       },
     },
     {
+      headerName: 'Item_BaseUOM',
+      field: 'Item_BaseUOM',
+      editable: !showExcelButton,
+      filter: true,
+      sortable: false
+     },
+    {
       headerName: 'Warehouse',
       field: 'warehouse',
       editable: !showExcelButton,
@@ -696,6 +704,7 @@ const UnplannedReturn = () => {
         console.log("if", existingItemWithSameCode);
         existingItemWithSameCode.itemCode = item.itemCode;
         existingItemWithSameCode.itemName = item.itemName;
+        existingItemWithSameCode.Item_BaseUOM = item.Item_BaseUOM;
         existingItemWithSameCode.unitWeight = item.unitWeight;
         existingItemWithSameCode.purchaseAmt = item.purchaseAmt;
         existingItemWithSameCode.taxType = item.taxType;
@@ -711,6 +720,7 @@ const UnplannedReturn = () => {
           serialNumber: highestSerialNumber,
           itemCode: item.itemCode,
           itemName: item.itemName,
+          Item_BaseUOM: item.Item_BaseUOM,
           unitWeight: item.unitWeight,
           purchaseAmt: item.purchaseAmt,
           taxType: item.taxType,
@@ -866,6 +876,7 @@ const UnplannedReturn = () => {
           ItemSNo: row.serialNumber,
           ItemCode: row.itemCode,
           ItemName: row.itemName,
+          Item_BaseUOM: row.Item_BaseUOM,
           Serial_no: row.SerialNo,
           QuantityReturned: Number(row.quantityReturned),
           ReasonForReturn: row.reasonForReturn,
@@ -1041,6 +1052,7 @@ const UnplannedReturn = () => {
               serialNumber: item.ItemSNo,
               itemCode: item.ItemCode,
               itemName: item.ItemName,
+              Item_BaseUOM: item.Item_BaseUOM,
               warehouse: item.Warehouse,
               supplier: item.Supplier,
               quantityReturned: item.QuantityReturned,
@@ -1217,6 +1229,7 @@ const UnplannedReturn = () => {
             serialNumber: ItemSNo,
             itemCode: ItemCode,
             itemName: ItemName,
+            Item_BaseUOM: item.Item_BaseUOM,
             warehouse: Warehouse,
             supplier: Supplier,
             quantityReturned: QuantityReturned,

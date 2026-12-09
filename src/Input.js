@@ -30,6 +30,7 @@ function Input({}) {
   const [location_no, setlocation_no] = useState("");
   const [annualreportURL, setAnnualReportURL] = useState("");
   const [company_gst_no, setcompany_gst_no] = useState("");
+  const [company_description, setCompany_description] = useState("");
 
   const [error, setError] = useState("");
   const [drop, setDrop] = useState([]);
@@ -64,6 +65,7 @@ function Input({}) {
   const companyGST = useRef(null);
   const annaual = useRef(null);
   const locatioN = useRef(null);
+  const companydescription = useRef(null);
   const logo = useRef(null);
   const sign = useRef(null);
   const found = useRef(null);
@@ -99,6 +101,7 @@ function Input({}) {
     setAnnualReportURL("");
     setSelectedImage("");
     setcompany_gst_no("");
+    setCompany_description("");
     setselectedSignatureImage("");
     if (logo.current) {
       logo.current.value = null;
@@ -128,6 +131,7 @@ function Input({}) {
       setAddress2(selectedRow.address2 || "");
       setAddress3(selectedRow.address3 || "");
       setcompany_gst_no(selectedRow.company_gst_no || "");
+      setCompany_description(selectedRow.company_description || "");
       setSelectedCity({
         label: selectedRow.city,
         value: selectedRow.city,
@@ -388,7 +392,8 @@ function Input({}) {
       !email_id ||
       !status ||
       !contact_no ||
-      !location_no
+      !location_no ||
+      !company_description
     ) {
       setError(" ");
       toast.warning("Error: Missing required fields");
@@ -421,6 +426,7 @@ function Input({}) {
       formData.append("websiteURL", websiteURL);
       formData.append("location_no", location_no);
       formData.append("company_gst_no", company_gst_no);
+      formData.append("company_description", company_description);
       formData.append("created_by", sessionStorage.getItem("selectedUserCode"));
 
       if (companyImage) {
@@ -509,7 +515,8 @@ function Input({}) {
       !email_id ||
       !status ||
       !contact_no ||
-      !location_no
+      !location_no ||
+      !company_description
     ) {
       setError(" ");
       toast.warning("Error: Missing required fields");
@@ -542,6 +549,7 @@ function Input({}) {
       formData.append("websiteURL", websiteURL);
       formData.append("location_no", location_no);
       formData.append("company_gst_no", company_gst_no);
+      formData.append("company_description", company_description);
       formData.append(
         "modified_by",
         sessionStorage.getItem("selectedUserCode"),
@@ -1099,6 +1107,26 @@ function Input({}) {
                       />
                       {/* {error && !location_no && <div className="text-danger">Location No should not be blank</div>} */}
                     </div>
+                  </div>
+                </div>
+                  <div className="col-md-3  form-group">
+                  <div class="exp-form-floating">
+                    <label for="cusgstno" class="exp-form-labels">
+                      Company Description
+                    </label>
+                    <input
+                      id="cusgstno"
+                      class="exp-input-field form-control"
+                      type="text"
+                      placeholder=""
+                      required
+                      title="Please enter the company_description"
+                      value={company_description}
+                      onChange={(e) => setCompany_description(e.target.value)}
+                      maxLength={250}
+                      ref={companydescription}
+                      onKeyDown={(e) => handleKeyDown(e, companydescription)}
+                    />
                   </div>
                 </div>
                 <div className="col-md-3 form-group mb-2">
