@@ -1039,7 +1039,7 @@ const UnplannedReceipt = () => {
           ItemSNo: row.serialNumber,
           ItemCode: row.itemCode,
           ItemName: row.itemName,
-          
+          Item_BaseUOM: row.Item_BaseUOM,
           Serial_No: row.serialno,
           QuantityReceived: Number(row.quantityReceived),
           Condition: row.condition,
