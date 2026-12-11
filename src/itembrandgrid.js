@@ -227,6 +227,18 @@ function ItemBrandGrid() {
     setRowData([]);
   };
 
+  const getItemImageUrl = (imagePath) => {
+    if (!imagePath) return "";
+
+    // Extract only image filename
+    const imageName = imagePath
+      .replace(/\\/g, "/")
+      .split("/")
+      .pop();
+
+    return `${config.apiBaseUrl}/items/${encodeURIComponent(imageName)}`;
+  };
+
   const handleSearch = async () => {
     const company_code = sessionStorage.getItem("selectedCompanyCode");
     setLoading(true);
@@ -244,12 +256,16 @@ function ItemBrandGrid() {
           Item_short_name,
           Item_Our_Brand,
           status,
-        }), // Send company_no and company_name as search criteria
+        }),
       });
       if (response.ok) {
         const searchData = await response.json();
-        setRowData(searchData);
-        console.log("data fetched successfully");
+        const updatedData = searchData.map((item) => ({
+          ...item,
+          item_images: getItemImageUrl(item.item_images),
+        }));
+        setRowData(updatedData);
+        console.log("Data fetched successfully", updatedData);
       } else if (response.status === 404) {
         console.log("Data not found");
         toast.warning("Data not found");
@@ -275,6 +291,7 @@ function ItemBrandGrid() {
     }
     return window.btoa(binary);
   };
+
 
   const columnDefs = [
     {
@@ -353,54 +370,88 @@ function ItemBrandGrid() {
     {
       headerName: "Item Image",
       field: "item_images",
-      editable: true,
-      cellStyle: { textAlign: "center" },
-      // minWidth: 150,
-      // maxWidth: 150,
-      cellEditorParams: {
-        maxLength: 40,
+      editable: false,
+      cellStyle: {
+        textAlign: "center",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
       },
       cellRenderer: (params) => {
-        if (params.value) {
-          const base64Image = arrayBufferToBase64(params.value.data);
-          return (
-            <img
-              src={`data:image/jpeg;base64,${base64Image}`}
-              alt="Item Image"
-              style={{ width: " 50px", height: "50px" }}
-            />
-          );
-        } else {
-          return "";
-        }
-      },
-      // onCellClicked: (params) => {
-      //   const input = document.createElement("input");
-      //   input.type = "file";
-      //   input.accept = "image/*";
-      //   input.click();
 
-      //   input.onchange = function (event) {
-      //     const file = event.target.files[0];
-      //     if (file) {
-      //       const reader = new FileReader();
-      //       reader.onloadend = function () {
-      //         const base64String = reader.result.split(',')[1];
-      //         const binaryString = atob(base64String);
-      //         const len = binaryString.length;
-      //         const bytes = new Uint8Array(len);
-      //         for (let i = 0; i < len; i++) {
-      //           bytes[i] = binaryString.charCodeAt(i);
-      //         }
-      //         const arrayBuffer = bytes.buffer;
-      //         params.node.setDataValue("item_images", { data: arrayBuffer });
-      //       };
-      //       reader.readAsDataURL(file);
-      //     }
-      //   };
-      // }
-      onCellClicked: (params) => handleClickOpen(params),
+        if (!params.value) {
+          return "No Image";
+        }
+
+        return (
+          <img
+            src={params.value}
+            alt={params.data?.Item_name || "Item Image"}
+            style={{
+              width: "50px",
+              height: "50px",
+              objectFit: "contain",
+              cursor: "pointer",
+            }}
+            onError={(e) => {
+              e.target.style.display = "none";
+            }}
+            onClick={() => handleClickOpen(params)}
+          />
+        );
+      },
     },
+    // {
+    //   headerName: "Item Image",
+    //   field: "item_images",
+    //   editable: true,
+    //   cellStyle: { textAlign: "center" },
+    //   // minWidth: 150,
+    //   // maxWidth: 150,
+    //   cellEditorParams: {
+    //     maxLength: 40,
+    //   },
+    //   cellRenderer: (params) => {
+    //     if (params.value) {
+    //       const base64Image = arrayBufferToBase64(params.value.data);
+    //       return (
+    //         <img
+    //           src={`data:image/jpeg;base64,${base64Image}`}
+    //           alt="Item Image"
+    //           style={{ width: " 50px", height: "50px" }}
+    //         />
+    //       );
+    //     } else {
+    //       return "";
+    //     }
+    //   },
+    //   // onCellClicked: (params) => {
+    //   //   const input = document.createElement("input");
+    //   //   input.type = "file";
+    //   //   input.accept = "image/*";
+    //   //   input.click();
+
+    //   //   input.onchange = function (event) {
+    //   //     const file = event.target.files[0];
+    //   //     if (file) {
+    //   //       const reader = new FileReader();
+    //   //       reader.onloadend = function () {
+    //   //         const base64String = reader.result.split(',')[1];
+    //   //         const binaryString = atob(base64String);
+    //   //         const len = binaryString.length;
+    //   //         const bytes = new Uint8Array(len);
+    //   //         for (let i = 0; i < len; i++) {
+    //   //           bytes[i] = binaryString.charCodeAt(i);
+    //   //         }
+    //   //         const arrayBuffer = bytes.buffer;
+    //   //         params.node.setDataValue("item_images", { data: arrayBuffer });
+    //   //       };
+    //   //       reader.readAsDataURL(file);
+    //   //     }
+    //   //   };
+    //   // }
+    //   onCellClicked: (params) => handleClickOpen(params),
+    // },
     {
       headerName: "Weight",
       field: "Item_wigh",
@@ -633,6 +684,7 @@ function ItemBrandGrid() {
       gridApi.setQuickFilter(e.target.value);
     }
   };
+
   const generateReport = () => {
     const selectedRows = gridApi.getSelectedRows();
     if (selectedRows.length === 0) {
@@ -755,20 +807,16 @@ function ItemBrandGrid() {
     reportWindow.document.close();
   };
 
-  /*const handleNavigateToForm = () => {
-    navigate("/form");
-  };*/
   const handleNavigateToForm = () => {
     navigate("/AddItem", { state: { mode: "create" } }); // Pass selectedRows as props to the Input component
   };
+
   const handleNavigateWithRowData = (selectedRow) => {
     navigate("/AddItem", {
       state: {
         mode: "update",
         selectedRow,
-
         preservedRowData: rowData,
-
         preservedInputs: {
           Item_code,
           Item_variant,

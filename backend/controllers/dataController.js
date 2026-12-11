@@ -46,12 +46,24 @@ function extractFileName(rawSource) {
   return decodeURIComponent(path.basename(val.replace(/\\/g, "/")));
 }
 
+function isSafeChildPath(baseDir, candidatePath) {
+  const resolvedBase = path.resolve(baseDir);
+  const resolvedCandidate = path.resolve(candidatePath);
+  return (
+    resolvedCandidate !== resolvedBase &&
+    resolvedCandidate.startsWith(resolvedBase + path.sep)
+  );
+}
+
 function saveImageFile(type, rawImage, uploadedFile = null) {
   const { dir, prefix } = getTargetConfig(type);
 
-  // 1. If multer parsed a binary file (req.file / req.files)
+  // 1. Multer file (req.file / req.files)
   if (uploadedFile && uploadedFile.buffer) {
-    const rawExt = path.extname(uploadedFile.originalname || "").replace(".", "").toLowerCase();
+    const rawExt = path
+      .extname(uploadedFile.originalname || "")
+      .replace(".", "")
+      .toLowerCase();
     const ext = rawExt === "jpeg" ? "jpg" : rawExt || "png";
     const fileName = `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1000)}.${ext}`;
     const fullPath = path.join(dir, fileName);
@@ -64,7 +76,7 @@ function saveImageFile(type, rawImage, uploadedFile = null) {
   const val = rawImage.trim();
   if (!val) return "";
 
-  // 2. If base64 data URL is sent
+  // 2. Base64 image data URL
   const match = val.match(/^data:image\/([a-zA-Z0-9+]+);base64,(.+)$/);
   if (match) {
     const rawExt = match[1].toLowerCase();
@@ -76,9 +88,58 @@ function saveImageFile(type, rawImage, uploadedFile = null) {
     return fullPath;
   }
 
-  // 3. If file path or URL is sent
+  // 3. Existing path or URL
   const fileName = extractFileName(val);
   return fileName ? path.join(dir, fileName) : val;
+}
+
+function deleteImageFile(type, rawImage, matchToken = "") {
+  const { dir } = getTargetConfig(type);
+  if (!fs.existsSync(dir)) return;
+
+  const fileName = extractFileName(rawImage);
+  const targetNoExt = fileName ? fileName.replace(/\.[^/.]+$/, "") : "";
+  const safeToken = String(matchToken || "").trim();
+
+  if (!fileName && !safeToken) return;
+
+  for (const file of fs.readdirSync(dir)) {
+    const fileNoExt = file.replace(/\.[^/.]+$/, "");
+    const matchesFile =
+      Boolean(fileName) &&
+      (file === fileName || (targetNoExt && fileNoExt === targetNoExt));
+    const matchesToken = Boolean(safeToken) && file.includes(safeToken);
+
+    if (matchesFile || matchesToken) {
+      const filePath = path.join(dir, file);
+      if (isSafeChildPath(dir, filePath) && fs.existsSync(filePath)) {
+        fs.unlinkSync(filePath);
+      }
+    }
+  }
+}
+
+function syncUpdatedImage(type, newRawImage, oldRawImage, uploadedFile = null) {
+  const oldFileName = extractFileName(oldRawImage);
+  const hasNewUpload = Boolean(uploadedFile && uploadedFile.buffer);
+  const isNewBase64 =
+    typeof newRawImage === "string" &&
+    newRawImage.trim().startsWith("data:image/");
+
+  // Pudhu file/base64 illana, pazhaya image path-aye retain pannum
+  if (!hasNewUpload && !isNewBase64) {
+    const fallbackName = extractFileName(newRawImage) || oldFileName;
+    return fallbackName ? path.join(getTargetConfig(type).dir, fallbackName) : "";
+  }
+
+  const savedPath = saveImageFile(type, newRawImage, uploadedFile);
+  const newFileName = extractFileName(savedPath);
+
+  if (oldFileName && oldFileName !== newFileName) {
+    deleteImageFile(type, oldRawImage);
+  }
+
+  return savedPath;
 }
 
 const toDecimalOrZero = (val) => {
@@ -2513,26 +2574,10 @@ const addItemBrandData = async (req, res) => {
       .input("Item_BaseUOM", sql.NVarChar, Item_BaseUOM || "")
       .input("Item_SecondaryUOM", sql.NVarChar, Item_SecondaryUOM || "")
       .input("Item_short_name", sql.NVarChar, Item_short_name || "")
-      .input(
-        "Item_Last_salesRate_ExTax",
-        sql.Decimal(12, 2),
-        toDecimalOrZero(Item_Last_salesRate_ExTax)
-      )
-      .input(
-        "Item_Last_salesRate_IncludingTax",
-        sql.Decimal(12, 2),
-        toDecimalOrZero(Item_Last_salesRate_IncludingTax)
-      )
-      .input(
-        "Item_std_purch_price",
-        sql.Decimal(12, 2),
-        toDecimalOrZero(Item_std_purch_price)
-      )
-      .input(
-        "Item_std_sales_price",
-        sql.Decimal(12, 2),
-        toDecimalOrZero(Item_std_sales_price)
-      )
+      .input("Item_Last_salesRate_ExTax", sql.Decimal(12, 2), toDecimalOrZero(Item_Last_salesRate_ExTax))
+      .input("Item_Last_salesRate_IncludingTax", sql.Decimal(12, 2), toDecimalOrZero(Item_Last_salesRate_IncludingTax))
+      .input("Item_std_purch_price", sql.Decimal(12, 2), toDecimalOrZero(Item_std_purch_price))
+      .input("Item_std_sales_price", sql.Decimal(12, 2), toDecimalOrZero(Item_std_sales_price))
       .input("Item_stock_code", sql.NVarChar, Item_stock_code || "")
       .input("Item_purch_tax_type", sql.NVarChar, Item_purch_tax_type || "")
       .input("Item_sales_tax_type", sql.NVarChar, Item_sales_tax_type || "")
@@ -2547,11 +2592,7 @@ const addItemBrandData = async (req, res) => {
       .input("Item_other_purch_taxtype", sql.NVarChar, Item_other_purch_taxtype || "")
       .input("Item_other_sales_taxtype", sql.NVarChar, Item_other_sales_taxtype || "")
       .input("MRP_price", sql.Decimal(10, 2), toDecimalOrZero(MRP_price))
-      .input(
-        "discount_Percentage",
-        sql.Decimal(5, 2),
-        toDecimalOrZero(discount_Percentage)
-      )
+      .input("discount_Percentage", sql.Decimal(5, 2), toDecimalOrZero(discount_Percentage))
       .input("item_group_code", sql.NVarChar, item_group_code || "")
       .input("created_by", sql.NVarChar, created_by || "")
       .input("brand_id", sql.NVarChar, brand_id || "")
@@ -2564,8 +2605,7 @@ const addItemBrandData = async (req, res) => {
       .input("datetime2", sql.NVarChar, datetime2 || null)
       .input("datetime3", sql.NVarChar, datetime3 || null)
       .input("datetime4", sql.NVarChar, datetime4 || null)
-      .query(
-        `EXEC sp_item_brand_info_test @mode,@company_code,@location_code,@Item_code,@Item_variant,@Item_name,@Item_wigh,@Item_BaseUOM,@Item_SecondaryUOM,@Item_short_name,@Item_Last_salesRate_ExTax,
+      .query(`EXEC sp_item_brand_info_test @mode,@company_code,@location_code,@Item_code,@Item_variant,@Item_name,@Item_wigh,@Item_BaseUOM,@Item_SecondaryUOM,@Item_short_name,@Item_Last_salesRate_ExTax,
      @Item_Last_salesRate_IncludingTax,@Item_std_purch_price,@Item_std_sales_price,@Item_stock_code,@Item_purch_tax_type,@Item_sales_tax_type,@Item_Costing_Method,@Item_stock_type,
      @hsn,@Item_Register_Brand,@Item_Our_Brand,@status,@item_images, @barcodeimg,@Item_other_purch_taxtype,@Item_other_sales_taxtype,@MRP_price,@discount_Percentage,'','',@item_group_code,@brand_id, 0, 0, 0, 0, 0, 0, 0, '', '', '',@created_by,@modified_by,@tempstr1,@tempstr2,@tempstr3,@tempstr4,@datetime1,@datetime2,@datetime3,@datetime4`
       );
@@ -14295,8 +14335,6 @@ const updateitemData = async (req, res) => {
           ? Buffer.from(updatedRow.item_images.data)
           : null;
 
-
-      console.log(item_images);
       await pool
         .request()
         .input("mode", sql.NVarChar, "U")
@@ -15658,64 +15696,107 @@ const NumberSeriesUpdate = async (req, res) => {
 };
 
 const ItemUpdate = async (req, res) => {
-  const { company_code, location_code, Item_code, Item_variant, Item_name, Item_wigh, Item_BaseUOM, Item_SecondaryUOM, Item_short_name, Item_Last_salesRate_ExTax,
-    Item_Last_salesRate_IncludingTax, Item_std_purch_price, Item_std_sales_price, Item_stock_code, Item_purch_tax_type,
-    Item_sales_tax_type, Item_Costing_Method, Item_stock_type, hsn, Item_Register_Brand, Item_Our_Brand, item_images,
-    status, Item_other_purch_taxtype, Item_other_sales_taxtype, MRP_price, discount_Percentage, created_by, modified_by, item_group_code
+  const {
+    company_code,
+    location_code,
+    Item_code,
+    Item_variant,
+    Item_name,
+    Item_wigh,
+    Item_BaseUOM,
+    Item_SecondaryUOM,
+    Item_short_name,
+    Item_Last_salesRate_ExTax,
+    Item_Last_salesRate_IncludingTax,
+    Item_std_purch_price,
+    Item_std_sales_price,
+    Item_stock_code,
+    Item_purch_tax_type,
+    Item_sales_tax_type,
+    Item_Costing_Method,
+    Item_stock_type,
+    hsn,
+    Item_Register_Brand,
+    Item_Our_Brand,
+    item_images,
+    old_image_url,
+    status,
+    Item_other_purch_taxtype,
+    Item_other_sales_taxtype,
+    MRP_price,
+    discount_Percentage,
+    created_by,
+    modified_by,
+    item_group_code,
   } = req.body;
 
   try {
-    pool = await connection.connectToDatabase();
+    const uploadedFile =
+      req.file ||
+      (Array.isArray(req.files)
+        ? req.files.find((f) => f.fieldname === "item_images") || req.files[0]
+        : null);
+
+    // Local folder-la pudhu image save panni, pazhaya file change aana delete pannum
+    const newImagePath = syncUpdatedImage(
+      "item",
+      item_images,
+      old_image_url,
+      uploadedFile
+    );
+
+    console.log(uploadedFile)
+    const pool = await connection.connectToDatabase();
 
     await pool
       .request()
       .input("mode", sql.NVarChar, "U")
-      .input("company_code", sql.NVarChar, company_code)
-      .input("location_code", sql.NVarChar, location_code)
-      .input("Item_code", sql.NVarChar, Item_code)
-      .input("Item_variant", sql.NVarChar, Item_variant)
-      .input("Item_name", sql.VarChar, Item_name)
-      .input("Item_wigh", sql.Decimal(10, 2), Item_wigh)
-      .input("Item_BaseUOM", sql.NVarChar, Item_BaseUOM)
-      .input("Item_SecondaryUOM", sql.NVarChar, Item_SecondaryUOM)
-      .input("Item_short_name", sql.NVarChar, Item_short_name)
-      .input("Item_Last_salesRate_ExTax", sql.Decimal(12, 2), Item_Last_salesRate_ExTax)
-      .input("Item_Last_salesRate_IncludingTax", sql.Decimal(12, 2), Item_Last_salesRate_IncludingTax)
-      .input("Item_std_purch_price", sql.Decimal(12, 2), Item_std_purch_price)
-      .input("Item_std_sales_price", sql.Decimal(12, 2), Item_std_sales_price)
-      .input("Item_stock_code", sql.VarChar, Item_stock_code)
-      .input("Item_purch_tax_type", sql.VarChar, Item_purch_tax_type)
-      .input("Item_sales_tax_type", sql.VarChar, Item_sales_tax_type)
-      .input("Item_Costing_Method", sql.VarChar, Item_Costing_Method)
-      .input("Item_stock_type", sql.VarChar, Item_stock_type)
-      .input("hsn", sql.VarChar, hsn)
-      .input("Item_Register_Brand", sql.VarChar, Item_Register_Brand)
-      .input("Item_Our_Brand", sql.VarChar, Item_Our_Brand)
-      .input("status", sql.VarChar, status)
-      .input("item_images", sql.NVarChar(Sql.MAX), item_images)
-      .input("Item_other_purch_taxtype", sql.VarChar, Item_other_purch_taxtype)
-      .input("Item_other_sales_taxtype", sql.VarChar, Item_other_sales_taxtype)
-      .input("MRP_price", sql.Decimal(10, 2), MRP_price)
-      .input("discount_Percentage", sql.Decimal(5, 2), discount_Percentage)
-      .input("item_group_code", sql.NVarChar, item_group_code)
-      .input("created_by", sql.NVarChar, created_by)
-      .input("modified_by", sql.NVarChar, modified_by)
-      .query(`EXEC sp_item_brand_info_test @mode, @company_code,@location_code, @Item_code, @Item_variant, @Item_name, @Item_wigh,
-                        @Item_BaseUOM, @Item_SecondaryUOM, @Item_short_name, @Item_Last_salesRate_ExTax, @Item_Last_salesRate_IncludingTax,
-                        @Item_std_purch_price, @Item_std_sales_price, @Item_stock_code, @Item_purch_tax_type, @Item_sales_tax_type,
-                        @Item_Costing_Method, @Item_stock_type, @hsn, @Item_Register_Brand, @Item_Our_Brand, @status,@item_images,'',@Item_other_purch_taxtype,@Item_other_sales_taxtype,@MRP_price,@discount_Percentage,
-                        '','',@item_group_code,0, 0, 0, 0, 0, 0, 0, 0, '', '', '',@created_by, @modified_by, NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL`);
+      .input("company_code", sql.NVarChar, company_code || "")
+      .input("location_code", sql.NVarChar, location_code || "")
+      .input("Item_code", sql.NVarChar, Item_code || "")
+      .input("Item_variant", sql.NVarChar, Item_variant || "")
+      .input("Item_name", sql.VarChar, Item_name || "")
+      .input("Item_wigh", sql.Decimal(10, 2), toDecimalOrZero(Item_wigh))
+      .input("Item_BaseUOM", sql.NVarChar, Item_BaseUOM || "")
+      .input("Item_SecondaryUOM", sql.NVarChar, Item_SecondaryUOM || "")
+      .input("Item_short_name", sql.NVarChar, Item_short_name || "")
+      .input("Item_Last_salesRate_ExTax", sql.Decimal(12, 2),toDecimalOrZero(Item_Last_salesRate_ExTax))
+      .input("Item_Last_salesRate_IncludingTax", sql.Decimal(12, 2),toDecimalOrZero(Item_Last_salesRate_IncludingTax))
+      .input("Item_std_purch_price", sql.Decimal(12, 2),toDecimalOrZero(Item_std_purch_price))
+      .input("Item_std_sales_price", sql.Decimal(12, 2),toDecimalOrZero(Item_std_sales_price))
+      .input("Item_stock_code", sql.VarChar, Item_stock_code || "")
+      .input("Item_purch_tax_type", sql.VarChar, Item_purch_tax_type || "")
+      .input("Item_sales_tax_type", sql.VarChar, Item_sales_tax_type || "")
+      .input("Item_Costing_Method", sql.VarChar, Item_Costing_Method || "")
+      .input("Item_stock_type", sql.VarChar, Item_stock_type || "")
+      .input("hsn", sql.VarChar, hsn || "")
+      .input("Item_Register_Brand", sql.VarChar, Item_Register_Brand || "")
+      .input("Item_Our_Brand", sql.VarChar, Item_Our_Brand || "")
+      .input("status", sql.VarChar, status || "Active")
+      .input("item_images", sql.NVarChar(sql.MAX), newImagePath)
+      .input("Item_other_purch_taxtype", sql.VarChar, Item_other_purch_taxtype || "")
+      .input("Item_other_sales_taxtype", sql.VarChar, Item_other_sales_taxtype || "")
+      .input("MRP_price", sql.Decimal(10, 2), toDecimalOrZero(MRP_price))
+      .input("discount_Percentage",sql.Decimal(5, 2),toDecimalOrZero(discount_Percentage))
+      .input("item_group_code", sql.NVarChar, item_group_code || "")
+      .input("created_by", sql.NVarChar, created_by || "")
+      .input("modified_by", sql.NVarChar, modified_by || "")
+      .query(
+        `EXEC sp_item_brand_info_test @mode, @company_code,@location_code, @Item_code, @Item_variant, @Item_name, @Item_wigh,
+        @Item_BaseUOM, @Item_SecondaryUOM, @Item_short_name, @Item_Last_salesRate_ExTax, @Item_Last_salesRate_IncludingTax,
+        @Item_std_purch_price, @Item_std_sales_price, @Item_stock_code, @Item_purch_tax_type, @Item_sales_tax_type,
+        @Item_Costing_Method, @Item_stock_type, @hsn, @Item_Register_Brand, @Item_Our_Brand, @status,@item_images,'',@Item_other_purch_taxtype,@Item_other_sales_taxtype,@MRP_price,@discount_Percentage,
+        '','',@item_group_code,0, 0, 0, 0, 0, 0, 0, 0, '', '', '',@created_by, @modified_by, NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL`
+      );
 
-
-    res.status(200).json("Edited data saved successfully");
-  } catch (error) {
-    if (error.class === 16 && error.number === 50000) {
-      // Custom error from the stored procedure
-      res.status(400).json({ message: error.message });
-    } else {
-      // Handle unexpected errors
-      res.status(500).json({ message: 'Internal Server Error', error: error.message });
-    }
+    return res.status(200).json({
+      success: true,
+      message: "Edited data saved successfully",
+      item_images: newImagePath,
+    });
+  } catch (err) {
+    console.error("Error", err);
+    return res.status(500).json({ message: err.message || "Internal Server Error" });
   }
 };
 

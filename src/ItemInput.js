@@ -22,10 +22,7 @@ function ItemInput({ }) {
   const [Item_SecondaryUOM, setItem_SecondaryUOM] = useState("");
   const [Item_short_name, setItem_short_name] = useState("");
   const [Item_Last_salesRate_ExTax, setItem_Last_salesRate_ExTax] = useState(0);
-  const [
-    Item_Last_salesRate_IncludingTax,
-    setItem_Last_salesRate_IncludingTax,
-  ] = useState(0);
+  const [Item_Last_salesRate_IncludingTax, setItem_Last_salesRate_IncludingTax] = useState(0);
   const [Item_std_purch_price, setItem_std_purch_price] = useState("");
   const [Item_std_sales_price, setItem_std_sales_price] = useState("");
   const [Item_stock_code, setItem_stock_code] = useState("");
@@ -98,8 +95,6 @@ function ItemInput({ }) {
   const [MRPprice, setMRPPrice] = useState(0);
   const [Discount, setDiscount] = useState(0);
 
-  const created_by = sessionStorage.getItem("selectedUserCode");
-  const modified_by = sessionStorage.getItem("selectedUserCode");
   const [isUpdated, setIsUpdated] = useState(false);
 
   const [itemGroupCode, setItemGroupCode] = useState("");
@@ -158,6 +153,23 @@ function ItemInput({ }) {
     return window.btoa(binary);
   };
 
+  const getItemImageUrl = (imagePath) => {
+    if (!imagePath) return "";
+
+    // Already converted URL
+    if (/^https?:\/\//i.test(imagePath)) {
+      return imagePath;
+    }
+
+    // Physical Windows path
+    const imageName = imagePath
+      .replace(/\\/g, "/")
+      .split("/")
+      .pop();
+
+    return `${config.apiBaseUrl}/itemImage/${encodeURIComponent(imageName)}`;
+  };
+
   useEffect(() => {
     if (mode === "update" && selectedRow && !isUpdated) {
       setBarcodeValue(selectedRow.Barcode_Data || "");
@@ -169,9 +181,7 @@ function ItemInput({ }) {
       setItem_stock_code(selectedRow.Item_stock_code || "");
       setItem_std_sales_price(selectedRow.Item_std_sales_price || "");
       setItem_std_purch_price(selectedRow.Item_std_purch_price || "");
-      setItem_Last_salesRate_IncludingTax(
-        selectedRow.Item_Last_salesRate_IncludingTax || 0,
-      );
+      setItem_Last_salesRate_IncludingTax(selectedRow.Item_Last_salesRate_IncludingTax || 0);
       setItem_Last_salesRate_ExTax(selectedRow.Item_Last_salesRate_ExTax || 0);
       setItem_short_name(selectedRow.Item_short_name || "");
       setMRPPrice(selectedRow.MRP_Price || 0);
@@ -232,17 +242,37 @@ function ItemInput({ }) {
         value: selectedRow.item_group_code,
       });
 
-      if (selectedRow.item_images && selectedRow.item_images.data) {
-        const base64Image = arrayBufferToBase64(selectedRow.item_images.data);
-        const file = base64ToFile(
-          `data:image/jpeg;base64,${base64Image}`,
-          "item_images.jpg",
-        );
-        setSelectedImage(`data:image/jpeg;base64,${base64Image}`);
-        setItem_image(file);
+      // if (selectedRow.item_images && selectedRow.item_images.data) {
+      //   const base64Image = arrayBufferToBase64(selectedRow.item_images.data);
+      //   const file = base64ToFile(
+      //     `data:image/jpeg;base64,${base64Image}`,
+      //     "item_images.jpg",
+      //   );
+      //   setSelectedImage(`data:image/jpeg;base64,${base64Image}`);
+      //   setItem_image(file);
+      // } else {
+      //   setSelectedImage(null);
+      // }
+
+      if (selectedRow.item_images) {
+        if (typeof selectedRow.item_images === "string") {
+          const imageUrl = getItemImageUrl(selectedRow.item_images);
+          setSelectedImage(imageUrl);
+          setItem_image(null);
+        } else if (selectedRow.item_images.data) {
+          const base64Image = arrayBufferToBase64(selectedRow.item_images.data);
+          const file = base64ToFile(`data:image/jpeg;base64,${base64Image}`, "item_images.jpg");
+          setSelectedImage(`data:image/jpeg;base64,${base64Image}`);
+          setItem_image(file);
+        } else {
+          setSelectedImage(null);
+          setItem_image(null);
+        }
       } else {
         setSelectedImage(null);
+        setItem_image(null);
       }
+
     } else if (mode === "create") {
       clearInputFields();
     }
@@ -380,7 +410,7 @@ function ItemInput({ }) {
       .then((val) => setvariantdrop(val))
       .catch((error) => console.error('Error fetching data:', error));
   }, []);
-  
+
   // useEffect(() => {
   //   const company_code = sessionStorage.getItem("selectedCompanyCode");
 
@@ -551,7 +581,7 @@ function ItemInput({ }) {
   //   value: option.attributedetails_name,
   //   label: option.attributedetails_name,
   // }));
-    const filteredOptionVariant = variantdrop.map((option) => ({
+  const filteredOptionVariant = variantdrop.map((option) => ({
     value: option.Item_Category_Code,
     label: `${option.Item_Category_Code} - ${option.Item_Category_Name}`,
   }));
@@ -665,10 +695,8 @@ function ItemInput({ }) {
 
     try {
       const formData = new FormData();
-      formData.append(
-        "company_code",
-        sessionStorage.getItem("selectedCompanyCode"),
-      );
+      formData.append("company_code", sessionStorage.getItem("selectedCompanyCode"));
+      formData.append("location_code", sessionStorage.getItem("selectedLocationCode"));
       formData.append("Item_code", Item_code);
       formData.append("Item_variant", Item_variant);
       formData.append("Item_name", Item_name);
@@ -677,10 +705,7 @@ function ItemInput({ }) {
       formData.append("Item_SecondaryUOM", Item_SecondaryUOM);
       formData.append("Item_short_name", Item_short_name);
       formData.append("Item_Last_salesRate_ExTax", Item_Last_salesRate_ExTax);
-      formData.append(
-        "Item_Last_salesRate_IncludingTax",
-        Item_Last_salesRate_IncludingTax,
-      );
+      formData.append("Item_Last_salesRate_IncludingTax", Item_Last_salesRate_IncludingTax);
       formData.append("Item_std_purch_price", Item_std_purch_price);
       formData.append("Item_std_sales_price", Item_std_sales_price);
       formData.append("Item_stock_code", Item_stock_code);
@@ -772,95 +797,101 @@ function ItemInput({ }) {
   };
 
   const handleUpdate = async () => {
-    if (
-      !Item_code ||
-      !selectedvarient ||
-      !Item_name ||
-      !selectedUom ||
-      !selectedSuom ||
-      !Item_std_purch_price ||
-      !Item_std_sales_price ||
-      !selectedOtherpurtax ||
-      !selectedOthersaltax ||
-      !selectedpurtax ||
-      !selectedsaltax ||
-      !hsn ||
-      !selectedRegister ||
-      !selectedBrand ||
-      !MRPprice ||
-      !selectedStatus ||
-      !itemGroupCode
-    ) {
-      toast.warning("Error: Missing required fields.");
-      setError("true");
-      return;
+  if (
+    !Item_code ||
+    !selectedvarient ||
+    !Item_name ||
+    !selectedUom ||
+    !selectedSuom ||
+    !Item_std_purch_price ||
+    !Item_std_sales_price ||
+    !selectedOtherpurtax ||
+    !selectedOthersaltax ||
+    !selectedpurtax ||
+    !selectedsaltax ||
+    !hsn ||
+    !selectedRegister ||
+    !selectedBrand ||
+    !MRPprice ||
+    !selectedStatus ||
+    !itemGroupCode
+  ) {
+    toast.warning("Error: Missing required fields.");
+    setError("true");
+    return;
+  }
+ 
+  setLoading(true);
+ 
+  try {
+    const userCode = sessionStorage.getItem("selectedUserCode") || "";
+    const formData = new FormData();
+ 
+    formData.append("company_code", sessionStorage.getItem("selectedCompanyCode"));
+    formData.append("location_code", sessionStorage.getItem("selectedLocationCode"));
+    formData.append("Item_code", Item_code);
+    formData.append("Item_variant", selectedvarient?.value ?? selectedvarient);
+    formData.append("Item_name", Item_name);
+    formData.append("Item_wigh", Item_wigh ?? "");
+    formData.append("Item_BaseUOM", selectedUom?.value ?? selectedUom);
+    formData.append("Item_SecondaryUOM", selectedSuom?.value ?? selectedSuom);
+    formData.append("Item_short_name", Item_short_name ?? "");
+    formData.append("Item_Last_salesRate_ExTax", Item_Last_salesRate_ExTax ?? "");
+    formData.append("Item_Last_salesRate_IncludingTax", Item_Last_salesRate_IncludingTax ?? "");
+    formData.append("Item_std_purch_price", Item_std_purch_price);
+    formData.append("Item_std_sales_price", Item_std_sales_price);
+    formData.append("Item_stock_code", Item_stock_code ?? "");
+    formData.append("Item_purch_tax_type", selectedpurtax?.value ?? selectedpurtax);
+    formData.append("Item_sales_tax_type", selectedsaltax?.value ?? selectedsaltax);
+    formData.append("Item_other_purch_taxtype", selectedOtherpurtax?.value ?? selectedOtherpurtax);
+    formData.append("Item_other_sales_taxtype", selectedOthersaltax?.value ?? selectedOthersaltax);
+    formData.append("Item_stock_type", Item_stock_type ?? "");
+    formData.append("hsn", hsn);
+    formData.append("MRP_price", MRPprice);
+    formData.append("discount_Percentage", Discount ?? "");
+    formData.append("Item_Register_Brand", selectedRegister?.value ?? selectedRegister);
+    formData.append("Item_Our_Brand", selectedBrand?.value ?? selectedBrand);
+    formData.append("status", selectedStatus?.value ?? selectedStatus);
+    formData.append("item_group_code", itemGroupCode);
+    formData.append("created_by", userCode);
+    formData.append("modified_by", userCode);
+ 
+    const oldImg =
+      typeof selectedImage === "string" &&
+      !selectedImage.startsWith("data:image/") &&
+      !selectedImage.startsWith("blob:")
+        ? selectedImage
+        : "";
+    formData.append("oldimageurl", oldImg);
+ 
+    if (item_images) {
+      formData.append("item_images", item_images);
     }
-    setLoading(true);
-
-    try {
-      const formData = new FormData();
-      formData.append(
-        "company_code",
-        sessionStorage.getItem("selectedCompanyCode"),
-      );
-      formData.append("Item_code", Item_code);
-      formData.append("Item_variant", selectedvarient.value);
-      formData.append("Item_name", Item_name);
-      formData.append("Item_wigh", Item_wigh);
-      formData.append("Item_BaseUOM", selectedUom.value);
-      formData.append("Item_SecondaryUOM", selectedSuom.value);
-      formData.append("Item_short_name", Item_short_name);
-      formData.append("Item_Last_salesRate_ExTax", Item_Last_salesRate_ExTax);
-      formData.append(
-        "Item_Last_salesRate_IncludingTax",
-        Item_Last_salesRate_IncludingTax,
-      );
-      formData.append("Item_std_purch_price", Item_std_purch_price);
-      formData.append("Item_std_sales_price", Item_std_sales_price);
-      formData.append("Item_stock_code", Item_stock_code);
-      formData.append("Item_purch_tax_type", selectedpurtax.value);
-      formData.append("Item_sales_tax_type", selectedsaltax.value);
-      formData.append("Item_other_purch_taxtype", selectedOtherpurtax.value);
-      formData.append("Item_other_sales_taxtype", selectedOthersaltax.value);
-      formData.append("Item_stock_type", Item_stock_type);
-      formData.append("hsn", hsn);
-      formData.append("MRP_price", MRPprice);
-      formData.append("discount_Percentage", Discount);
-      formData.append("Item_Register_Brand", selectedRegister.value);
-      formData.append("Item_Our_Brand", selectedBrand.value);
-      formData.append("status", selectedStatus.value);
-      formData.append("item_group_code", itemGroupCode);
-      formData.append("created_by", sessionStorage.getItem("selectedUserCode"));
-
-      if (item_images) {
-        formData.append("item_images", item_images); // Appending the image file
-      }
-
-      const response = await fetch(`${config.apiBaseUrl}/ItemUpdate`, {
-        method: "POST",
-        body: formData, // Sending as FormData
-      });
-
-      if (response.status === 200) {
-        console.log("Data inserted successfully");
-        toast.success("Data Updated successfully!");
-        setIsUpdated(true);
-        // clearInputFields();
-      } else if (response.status === 400) {
-        const errorResponse = await response.json();
-        console.error(errorResponse.message);
-        toast.warning(errorResponse.message);
-      } else {
-        console.error("Failed to insert data");
-        toast.error("Failed to Update data");
-      }
-    } catch (error) {
-      console.error("Error inserting data:", error);
-      toast.error("Error inserting data: " + error.message);
-    } finally {
-      setLoading(false);
+ 
+    const response = await fetch(`${config.apiBaseUrl}/ItemUpdate`, {
+      method: "POST",
+      body: formData,
+    });
+ 
+    if (response.status === 200) {
+      console.log("Data updated successfully");
+      toast.success("Data Updated successfully!");
+      setIsUpdated(true);
+    } else if (response.status === 400) {
+      const errorResponse = await response.json();
+      console.error(errorResponse.message);
+      toast.warning(errorResponse.message);
+    } else {
+      console.error("Failed to update data");
+      toast.error("Failed to Update data");
     }
-  };
+  } catch (error) {
+    console.error("Error updating data:", error);
+    toast.error("Error updating data: " + error.message);
+  } finally {
+    setLoading(false);
+  }
+};
 
   // Handle input field change
   const handleInputChange = (e) => {
