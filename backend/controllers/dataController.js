@@ -14,7 +14,8 @@ const otpStorage = {};
 const UPLOAD_ROOT = "D:\\yjk_uploads";
 
 const UPLOAD_DIRS = {
-  item: { dir: path.join(UPLOAD_ROOT, "items"), prefix: "ITM" },
+  item: { dir: path.join(UPLOAD_ROOT, "products"), prefix: "PRD" },
+  category: { dir: path.join(UPLOAD_ROOT, "categories"), prefix: "CAT" },
 };
 
 for (const { dir } of Object.values(UPLOAD_DIRS)) {
@@ -46,6 +47,26 @@ function extractFileName(rawSource) {
   return decodeURIComponent(path.basename(val.replace(/\\/g, "/")));
 }
 
+function extractFolderDir(rawSource) {
+  if (!rawSource || typeof rawSource !== "string") return "";
+  const val = rawSource.trim();
+  if (!val || val.startsWith("data:image/") || val.startsWith("blob:")) return "";
+
+  try {
+    if (val.startsWith("http://") || val.startsWith("https://")) {
+      return "";
+    }
+  } catch {
+    // Ignore
+  }
+
+  const normalized = val.replace(/\//g, "\\");
+  if (/^[a-zA-Z]:\\/.test(normalized)) {
+    return path.dirname(normalized);
+  }
+  return "";
+}
+
 function isSafeChildPath(baseDir, candidatePath) {
   const resolvedBase = path.resolve(baseDir);
   const resolvedCandidate = path.resolve(candidatePath);
@@ -55,10 +76,24 @@ function isSafeChildPath(baseDir, candidatePath) {
   );
 }
 
-function saveImageFile(type, rawImage, uploadedFile = null) {
-  const { dir, prefix } = getTargetConfig(type);
+function extractUploadedFile(req, fieldName) {
+  if (req.file && (!fieldName || req.file.fieldname === fieldName)) {
+    return req.file;
+  }
+  if (Array.isArray(req.files)) {
+    return (
+      req.files.find((f) => f.fieldname === fieldName) || req.files[0] || null
+    );
+  }
+  return null;
+}
 
-  // 1. Multer file (req.file / req.files)
+// Common: Save new image (Multer buffer / Base64 / Existing path)
+function saveImageByType(type, rawImage = "", uploadedFile = null) {
+  const { dir, prefix } = getTargetConfig(type);
+  fs.mkdirSync(dir, { recursive: true });
+
+  // 1. Multer file buffer
   if (uploadedFile && uploadedFile.buffer) {
     const rawExt = path
       .extname(uploadedFile.originalname || "")
@@ -74,9 +109,9 @@ function saveImageFile(type, rawImage, uploadedFile = null) {
 
   if (!rawImage || typeof rawImage !== "string") return "";
   const val = rawImage.trim();
-  if (!val) return "";
+  if (!val || val.startsWith("blob:")) return "";
 
-  // 2. Base64 image data URL
+  // 2. Base64 data URL
   const match = val.match(/^data:image\/([a-zA-Z0-9+]+);base64,(.+)$/);
   if (match) {
     const rawExt = match[1].toLowerCase();
@@ -88,58 +123,67 @@ function saveImageFile(type, rawImage, uploadedFile = null) {
     return fullPath;
   }
 
-  // 3. Existing path or URL
+  // 3. Existing path or URL -> normalize to target folder
   const fileName = extractFileName(val);
-  return fileName ? path.join(dir, fileName) : val;
+  return fileName ? path.join(dir, fileName) : "";
 }
 
-function deleteImageFile(type, rawImage, matchToken = "") {
-  const { dir } = getTargetConfig(type);
-  if (!fs.existsSync(dir)) return;
-
+// Common: Delete old image file from disk
+function deleteImageByType(type, rawImage) {
+  const { dir: targetDir } = getTargetConfig(type);
   const fileName = extractFileName(rawImage);
-  const targetNoExt = fileName ? fileName.replace(/\.[^/.]+$/, "") : "";
-  const safeToken = String(matchToken || "").trim();
+  if (!fileName) return;
 
-  if (!fileName && !safeToken) return;
+  const targetNoExt = fileName.replace(/\.[^/.]+$/, "");
+  const sourceDir = extractFolderDir(rawImage);
+  const dirsToCheck = [...new Set([sourceDir, targetDir].filter(Boolean))];
 
-  for (const file of fs.readdirSync(dir)) {
-    const fileNoExt = file.replace(/\.[^/.]+$/, "");
-    const matchesFile =
-      Boolean(fileName) &&
-      (file === fileName || (targetNoExt && fileNoExt === targetNoExt));
-    const matchesToken = Boolean(safeToken) && file.includes(safeToken);
+  for (const dir of dirsToCheck) {
+    if (!fs.existsSync(dir)) continue;
 
-    if (matchesFile || matchesToken) {
-      const filePath = path.join(dir, file);
-      if (isSafeChildPath(dir, filePath) && fs.existsSync(filePath)) {
-        fs.unlinkSync(filePath);
+    for (const file of fs.readdirSync(dir)) {
+      const fileNoExt = file.replace(/\.[^/.]+$/, "");
+      if (file === fileName || (targetNoExt && fileNoExt === targetNoExt)) {
+        const filePath = path.join(dir, file);
+        if (isSafeChildPath(dir, filePath) && fs.existsSync(filePath)) {
+          fs.unlinkSync(filePath);
+        }
       }
     }
   }
 }
 
-function syncUpdatedImage(type, newRawImage, oldRawImage, uploadedFile = null) {
-  const oldFileName = extractFileName(oldRawImage);
+// Common: Replace image on update (saves new, deletes old if changed, keeps old if unchanged)
+function replaceImageByType(type, newRawImage, oldRawImage, uploadedFile = null) {
+  const { dir: targetDir } = getTargetConfig(type);
   const hasNewUpload = Boolean(uploadedFile && uploadedFile.buffer);
   const isNewBase64 =
     typeof newRawImage === "string" &&
     newRawImage.trim().startsWith("data:image/");
 
-  // Pudhu file/base64 illana, pazhaya image path-aye retain pannum
   if (!hasNewUpload && !isNewBase64) {
-    const fallbackName = extractFileName(newRawImage) || oldFileName;
-    return fallbackName ? path.join(getTargetConfig(type).dir, fallbackName) : "";
+    const candidate =
+      typeof newRawImage === "string" &&
+      newRawImage.trim() &&
+      !newRawImage.trim().startsWith("blob:")
+        ? newRawImage.trim()
+        : oldRawImage;
+
+    const fileName = extractFileName(candidate);
+    if (!fileName) return "";
+    const folderDir = extractFolderDir(candidate) || targetDir;
+    return path.join(folderDir, fileName);
   }
 
-  const savedPath = saveImageFile(type, newRawImage, uploadedFile);
-  const newFileName = extractFileName(savedPath);
+  const savedNewPath = saveImageByType(type, newRawImage, uploadedFile);
 
+  const oldFileName = extractFileName(oldRawImage);
+  const newFileName = extractFileName(savedNewPath);
   if (oldFileName && oldFileName !== newFileName) {
-    deleteImageFile(type, oldRawImage);
+    deleteImageByType(type, oldRawImage);
   }
 
-  return savedPath;
+  return savedNewPath;
 }
 
 const toDecimalOrZero = (val) => {
@@ -147,6 +191,53 @@ const toDecimalOrZero = (val) => {
   const num = Number(val);
   return Number.isNaN(num) ? 0 : num;
 };
+
+// DB lookup for existing Item image (replace your actual Item table name if different)
+async function getExistingItemImageFromDb(pool, { company_code, location_code, Item_code }) {
+  if (!Item_code) return "";
+
+  const result = await pool
+    .request()
+    .input("Item_code", sql.NVarChar, Item_code)
+    .input("company_code", sql.NVarChar, company_code || "")
+    .query(`
+      SELECT TOP 1 item_images
+      FROM tbl_item_brand_info
+      WHERE Item_code = @Item_code
+        AND (@company_code = '' OR company_code = @company_code)
+    `);
+
+  return result.recordset?.[0]?.item_images || "";
+}
+
+// DB lookup for existing Category image
+async function getExistingCategoryImageFromDb(pool, {
+  Keyfield,
+  Item_Category_Code,
+  location_code,
+  company_code,
+}) {
+  if (!Keyfield && !Item_Category_Code) return "";
+
+  const result = await pool
+    .request()
+    .input("Keyfield", sql.NVarChar, Keyfield || "")
+    .input("Item_Category_Code", sql.NVarChar, Item_Category_Code || "")
+    .input("location_code", sql.NVarChar, location_code || "")
+    .input("company_code", sql.NVarChar, company_code || "")
+    .query(`
+      SELECT TOP 1 Item_Category_Image
+      FROM tbl_Item_Category_Master
+      WHERE (
+        (@Keyfield <> '' AND Keyfield = @Keyfield)
+        OR (@Keyfield = '' AND @Item_Category_Code <> '' AND Item_Category_Code = @Item_Category_Code)
+      )
+      AND (@company_code = '' OR company_code = @company_code)
+      AND (@location_code = '' OR location_code = @location_code)
+    `);
+
+  return result.recordset?.[0]?.Item_Category_Image || "";
+}
 
 const sendOTP = async (email, otp) => {
   const mailOptions = {
@@ -2551,16 +2642,10 @@ const addItemBrandData = async (req, res) => {
   } = req.body;
 
   try {
-    const uploadedFile =
-      req.file ||
-      (Array.isArray(req.files)
-        ? req.files.find((f) => f.fieldname === "item_images") || req.files[0]
-        : null);
+    const uploadedFile = extractUploadedFile(req, "item_images");
+    const localImagePath = saveImageByType("item", item_images, uploadedFile);
 
-    // Local folder-la image save panni full path edukkum
-    const localImagePath = saveImageFile("item", item_images, uploadedFile);
-
-    const pool = await sql.connect(dbConfig);
+    const pool = await connection.connectToDatabase();
 
     const result = await pool
       .request()
@@ -2605,9 +2690,10 @@ const addItemBrandData = async (req, res) => {
       .input("datetime2", sql.NVarChar, datetime2 || null)
       .input("datetime3", sql.NVarChar, datetime3 || null)
       .input("datetime4", sql.NVarChar, datetime4 || null)
-      .query(`EXEC sp_item_brand_info_test @mode,@company_code,@location_code,@Item_code,@Item_variant,@Item_name,@Item_wigh,@Item_BaseUOM,@Item_SecondaryUOM,@Item_short_name,@Item_Last_salesRate_ExTax,
-     @Item_Last_salesRate_IncludingTax,@Item_std_purch_price,@Item_std_sales_price,@Item_stock_code,@Item_purch_tax_type,@Item_sales_tax_type,@Item_Costing_Method,@Item_stock_type,
-     @hsn,@Item_Register_Brand,@Item_Our_Brand,@status,@item_images, @barcodeimg,@Item_other_purch_taxtype,@Item_other_sales_taxtype,@MRP_price,@discount_Percentage,'','',@item_group_code,@brand_id, 0, 0, 0, 0, 0, 0, 0, '', '', '',@created_by,@modified_by,@tempstr1,@tempstr2,@tempstr3,@tempstr4,@datetime1,@datetime2,@datetime3,@datetime4`
+      .query(
+        `EXEC sp_item_brand_info_test @mode,@company_code,@location_code,@Item_code,@Item_variant,@Item_name,@Item_wigh,@Item_BaseUOM,@Item_SecondaryUOM,@Item_short_name,@Item_Last_salesRate_ExTax,
+        @Item_Last_salesRate_IncludingTax,@Item_std_purch_price,@Item_std_sales_price,@Item_stock_code,@Item_purch_tax_type,@Item_sales_tax_type,@Item_Costing_Method,@Item_stock_type,
+        @hsn,@Item_Register_Brand,@Item_Our_Brand,@status,@item_images, @barcodeimg,@Item_other_purch_taxtype,@Item_other_sales_taxtype,@MRP_price,@discount_Percentage,'','',@item_group_code,@brand_id, 0, 0, 0, 0, 0, 0, 0, '', '', '',@created_by,@modified_by,@tempstr1,@tempstr2,@tempstr3,@tempstr4,@datetime1,@datetime2,@datetime3,@datetime4`
       );
 
     if (result.rowsAffected && result.rowsAffected[0] > 0) {
@@ -2631,30 +2717,48 @@ const addItemBrandData = async (req, res) => {
 
 const deleteItemData = async (req, res) => {
   const Item_codesToDelete = req.body.Item_codes;
+  const itemsWithImages = Array.isArray(req.body.items) ? req.body.items : [];
 
   if (!Item_codesToDelete || !Item_codesToDelete.length) {
-    res.status(400).json("Invalid or empty Codes or codeDetails array.");
-    return;
+    return res.status(400).json("Invalid or empty Codes or codeDetails array.");
   }
+
+  const company_code = req.headers["company_code"] || "";
+  const location_code = req.headers["location_code"] || "";
+  const modified_by = req.headers["modified-by"] || "";
 
   try {
     const pool = await connection.connectToDatabase();
 
     for (const Item_code of Item_codesToDelete) {
-        await pool.request()
-          .input("Item_code", Item_code)
-          .input("location_code", sql.NVarChar, req.headers['location_code'])
-          .input("company_code", sql.NVarChar, req.headers['company_code'])
-          .input("modified_by", sql.NVarChar, req.headers['modified-by'])
-          .query(`EXEC sp_item_brand_info_test  'D',@company_code,@location_code,@Item_code,'','',0,'','','',0,0,0,0,'','','','','','','','','','','','','',0,0,'','','',0, 0, 0, 0, 0, 0, 0, 0, '', '', '','',@modified_by,NULL,NULL,NULL,NULL
-              ,NULL,NULL,NULL,NULL`);
-      }
-     
+      const dbImage = await getExistingItemImageFromDb(pool, {
+        company_code,
+        location_code,
+        Item_code,
+      });
+      const matchedRow = itemsWithImages.find((r) => r.Item_code === Item_code);
+      const imageToDelete = dbImage || matchedRow?.item_images || "";
 
-    res.status(200).json("Item deleted successfully");
+      await pool
+        .request()
+        .input("Item_code", sql.NVarChar, Item_code)
+        .input("location_code", sql.NVarChar, location_code)
+        .input("company_code", sql.NVarChar, company_code)
+        .input("modified_by", sql.NVarChar, modified_by)
+        .query(
+          `EXEC sp_item_brand_info_test  'D',@company_code,@location_code,@Item_code,'','',0,'','','',0,0,0,0,'','','','','','','','','','','','','',0,0,'','','',0, 0, 0, 0, 0, 0, 0, 0, '', '', '','',@modified_by,NULL,NULL,NULL,NULL
+          ,NULL,NULL,NULL,NULL`
+        );
+
+      if (imageToDelete) {
+        deleteImageByType("item", imageToDelete);
+      }
+    }
+
+    return res.status(200).json("Item deleted successfully");
   } catch (err) {
     console.error("Error ", err);
-    res.status(500).json({ message: err.message || "Internal Server Error" });
+    return res.status(500).json({ message: err.message || "Internal Server Error" });
   }
 };
 
@@ -14319,77 +14423,84 @@ const EmployeeEditData = async (req, res) => {
 const updateitemData = async (req, res) => {
   const editedData = req.body.editedData;
 
-
-
   if (!editedData || !editedData.length) {
-    res.status(400).json("Invalid or empty editedData array.");
-    return;
+    return res.status(400).json("Invalid or empty editedData array.");
   }
 
   try {
     const pool = await connection.connectToDatabase();
 
     for (const updatedRow of editedData) {
-      const item_images =
-        updatedRow.item_images && updatedRow.item_images.type === "Buffer"
-          ? Buffer.from(updatedRow.item_images.data)
-          : null;
+      let itemImagePath = "";
+      if (updatedRow.item_images?.type === "Buffer") {
+        const base64Str = `data:image/jpeg;base64,${Buffer.from(
+          updatedRow.item_images.data
+        ).toString("base64")}`;
+        itemImagePath = saveImageByType("item", base64Str, null);
+      } else {
+        itemImagePath = saveImageByType(
+          "item",
+          updatedRow.raw_item_image || updatedRow.item_images || "",
+          null
+        );
+      }
 
       await pool
         .request()
         .input("mode", sql.NVarChar, "U")
-        .input("company_code", sql.NVarChar, req.headers['company_code'])
-        .input("location_code", sql.NVarChar, req.headers['location_code'])
-        .input("Item_code", updatedRow.Item_code)
-        .input("Item_variant", updatedRow.Item_variant)
-        .input("Item_name", sql.VarChar, updatedRow.Item_name)
-        .input("Item_wigh", sql.Decimal(10, 2), updatedRow.Item_wigh)
-        .input("Item_BaseUOM", sql.NVarChar, updatedRow.Item_BaseUOM)
-        .input("Item_SecondaryUOM", sql.NVarChar, updatedRow.Item_SecondaryUOM)
-        .input("Item_short_name", sql.NVarChar, updatedRow.Item_short_name)
-        .input("Item_Last_salesRate_ExTax", sql.Decimal(12, 2), updatedRow.Item_Last_salesRate_ExTax)
-        .input("Item_Last_salesRate_IncludingTax", sql.Decimal(12, 2), updatedRow.Item_Last_salesRate_IncludingTax)
-        .input("Item_std_purch_price", sql.Decimal(12, 2), updatedRow.Item_std_purch_price)
-        .input("Item_std_sales_price", sql.Decimal(12, 2), updatedRow.Item_std_sales_price)
-        .input("Item_stock_code", sql.VarChar, updatedRow.Item_stock_code)
-        .input("Item_purch_tax_type", sql.VarChar, updatedRow.Item_purch_tax_type)
-        .input("Item_sales_tax_type", sql.VarChar, updatedRow.Item_sales_tax_type)
-        .input("Item_Costing_Method", sql.VarChar, updatedRow.Item_Costing_Method)
-        .input("Item_stock_type", sql.VarChar, updatedRow.Item_stock_type)
-        .input("hsn", sql.VarChar, updatedRow.hsn)
-        .input("Item_Register_Brand", sql.VarChar, updatedRow.Item_Register_Brand)
-        .input("Item_Our_Brand", sql.VarChar, updatedRow.Item_Our_Brand)
-        .input("status", sql.VarChar, updatedRow.status)
-        .input("item_images", sql.VarBinary.item_images)
-        .input("Item_other_purch_taxtype", sql.VarChar, updatedRow.Item_other_purch_taxtype)
-        .input("Item_other_sales_taxtype", sql.VarChar, updatedRow.Item_other_sales_taxtype)
-        .input("MRP_Price", sql.Decimal(10, 2), updatedRow.MRP_Price)
-        .input("discount_Percentage", sql.Decimal(5, 2), updatedRow.discount_Percentage)
-        .input("item_group_code", sql.NVarChar, updatedRow.item_group_code)
-        .input("created_by", sql.NVarChar, updatedRow.created_by)
-        .input("modified_by", sql.NVarChar, req.headers['Modified-By'])
-        .input("tempstr1", sql.NVarChar, updatedRow.tempstr1)
-        .input("tempstr2", sql.NVarChar, updatedRow.tempstr2)
-        .input("tempstr3", sql.NVarChar, updatedRow.tempstr3)
-        .input("tempstr4", sql.NVarChar, updatedRow.tempstr4)
-        .input("datetime1", sql.NVarChar, updatedRow.datetime1)
-        .input("datetime2", sql.NVarChar, updatedRow.datetime2)
-        .input("datetime3", sql.NVarChar, updatedRow.datetime3)
-        .input("datetime4", sql.NVarChar, updatedRow.datetime4)
-        .query(`EXEC sp_item_brand_info_test @mode, @company_code,@location_code, @Item_code, @Item_variant, @Item_name, @Item_wigh,
-                                @Item_BaseUOM, @Item_SecondaryUOM, @Item_short_name, @Item_Last_salesRate_ExTax, @Item_Last_salesRate_IncludingTax,
-                                @Item_std_purch_price, @Item_std_sales_price, @Item_stock_code, @Item_purch_tax_type, @Item_sales_tax_type,
-                                @Item_Costing_Method, @Item_stock_type, @hsn, @Item_Register_Brand, @Item_Our_Brand, @status,'','', @Item_other_purch_taxtype,@Item_other_sales_taxtype,@MRP_price,@discount_Percentage,
-                                '','',@item_group_code,0, 0, 0, 0, 0, 0, 0, 0, '', '', '',@created_by, @modified_by, @tempstr1, @tempstr2, @tempstr3, @tempstr4, @datetime1, @datetime2, @datetime3, @datetime4`);
+        .input("company_code", sql.NVarChar, req.headers["company_code"] || "")
+        .input("location_code", sql.NVarChar, req.headers["location_code"] || "")
+        .input("Item_code", sql.NVarChar, updatedRow.Item_code || "")
+        .input("Item_variant", sql.NVarChar, updatedRow.Item_variant || "")
+        .input("Item_name", sql.VarChar, updatedRow.Item_name || "")
+        .input("Item_wigh", sql.Decimal(10, 2), toDecimalOrZero(updatedRow.Item_wigh))
+        .input("Item_BaseUOM", sql.NVarChar, updatedRow.Item_BaseUOM || "")
+        .input("Item_SecondaryUOM", sql.NVarChar, updatedRow.Item_SecondaryUOM || "")
+        .input("Item_short_name", sql.NVarChar, updatedRow.Item_short_name || "")
+        .input("Item_Last_salesRate_ExTax", sql.Decimal(12, 2), toDecimalOrZero(updatedRow.Item_Last_salesRate_ExTax))
+        .input("Item_Last_salesRate_IncludingTax", sql.Decimal(12, 2), toDecimalOrZero(updatedRow.Item_Last_salesRate_IncludingTax))
+        .input("Item_std_purch_price", sql.Decimal(12, 2), toDecimalOrZero(updatedRow.Item_std_purch_price))
+        .input("Item_std_sales_price", sql.Decimal(12, 2), toDecimalOrZero(updatedRow.Item_std_sales_price))
+        .input("Item_stock_code", sql.VarChar, updatedRow.Item_stock_code || "")
+        .input("Item_purch_tax_type", sql.VarChar, updatedRow.Item_purch_tax_type || "")
+        .input("Item_sales_tax_type", sql.VarChar, updatedRow.Item_sales_tax_type || "")
+        .input("Item_Costing_Method", sql.VarChar, updatedRow.Item_Costing_Method || "")
+        .input("Item_stock_type", sql.VarChar, updatedRow.Item_stock_type || "")
+        .input("hsn", sql.VarChar, updatedRow.hsn || "")
+        .input("Item_Register_Brand", sql.VarChar, updatedRow.Item_Register_Brand || "")
+        .input("Item_Our_Brand", sql.VarChar, updatedRow.Item_Our_Brand || "")
+        .input("status", sql.VarChar, updatedRow.status || "Active")
+        .input("item_images", sql.NVarChar(sql.MAX), itemImagePath)
+        .input("Item_other_purch_taxtype", sql.VarChar, updatedRow.Item_other_purch_taxtype || "")
+        .input("Item_other_sales_taxtype", sql.VarChar, updatedRow.Item_other_sales_taxtype || "")
+        .input("MRP_Price", sql.Decimal(10, 2), toDecimalOrZero(updatedRow.MRP_Price))
+        .input("discount_Percentage", sql.Decimal(5, 2), toDecimalOrZero(updatedRow.discount_Percentage))
+        .input("item_group_code", sql.NVarChar, updatedRow.item_group_code || "")
+        .input("created_by", sql.NVarChar, updatedRow.created_by || "")
+        .input("modified_by", sql.NVarChar, req.headers["Modified-By"] || "")
+        .input("tempstr1", sql.NVarChar, updatedRow.tempstr1 || "")
+        .input("tempstr2", sql.NVarChar, updatedRow.tempstr2 || "")
+        .input("tempstr3", sql.NVarChar, updatedRow.tempstr3 || "")
+        .input("tempstr4", sql.NVarChar, updatedRow.tempstr4 || "")
+        .input("datetime1", sql.NVarChar, updatedRow.datetime1 || null)
+        .input("datetime2", sql.NVarChar, updatedRow.datetime2 || null)
+        .input("datetime3", sql.NVarChar, updatedRow.datetime3 || null)
+        .input("datetime4", sql.NVarChar, updatedRow.datetime4 || null)
+        .query(
+          `EXEC sp_item_brand_info_test @mode, @company_code,@location_code, @Item_code, @Item_variant, @Item_name, @Item_wigh,
+          @Item_BaseUOM, @Item_SecondaryUOM, @Item_short_name, @Item_Last_salesRate_ExTax, @Item_Last_salesRate_IncludingTax,
+          @Item_std_purch_price, @Item_std_sales_price, @Item_stock_code, @Item_purch_tax_type, @Item_sales_tax_type,
+          @Item_Costing_Method, @Item_stock_type, @hsn, @Item_Register_Brand, @Item_Our_Brand, @status,@item_images,'', @Item_other_purch_taxtype,@Item_other_sales_taxtype,@MRP_Price,@discount_Percentage,
+          '','',@item_group_code,0, 0, 0, 0, 0, 0, 0, 0, '', '', '',@created_by, @modified_by, @tempstr1, @tempstr2, @tempstr3, @tempstr4, @datetime1, @datetime2, @datetime3, @datetime4`
+        );
     }
 
-    res.status(200).json("Edited data saved successfully");
+    return res.status(200).json("Edited data saved successfully");
   } catch (err) {
     console.error("Error", err);
-    res.status(500).json({ message: err.message || "Internal Server Error" });
+    return res.status(500).json({ message: err.message || "Internal Server Error" });
   }
 };
-
 
 const getallEmployeePopUp = async (req, res) => {
   const { employee_no, employee_name, desgination, employee_type, company_code } = req.body;
@@ -15695,6 +15806,27 @@ const NumberSeriesUpdate = async (req, res) => {
   }
 };
 
+async function getExistingItemImageFromDb(pool, { company_code, location_code, Item_code }) {
+  if (!Item_code) return "";
+
+  const req = pool
+    .request()
+    .input("Item_code", sql.NVarChar, Item_code)
+    .input("company_code", sql.NVarChar, company_code || "");
+
+  // Table-la location_code column iruntha un-comment pannikkonga:
+  // req.input("location_code", sql.NVarChar, location_code || "");
+
+  const res = await req.query(`
+    SELECT TOP 1 item_images
+    FROM tbl_item_brand_info
+    WHERE Item_code = @Item_code
+      AND (@company_code = '' OR company_code = @company_code)
+  `);
+
+  return res.recordset?.[0]?.item_images || "";
+}
+
 const ItemUpdate = async (req, res) => {
   const {
     company_code,
@@ -15731,24 +15863,24 @@ const ItemUpdate = async (req, res) => {
   } = req.body;
 
   try {
-    const uploadedFile =
-      req.file ||
-      (Array.isArray(req.files)
-        ? req.files.find((f) => f.fieldname === "item_images") || req.files[0]
-        : null);
+    const uploadedFile = extractUploadedFile(req, "item_images");
+    const pool = await connection.connectToDatabase();
 
-    // Local folder-la pudhu image save panni, pazhaya file change aana delete pannum
-    const newImagePath = syncUpdatedImage(
+    const dbOldImage = await getExistingItemImageFromDb(pool, {
+      company_code,
+      location_code,
+      Item_code,
+    });
+    const effectiveOldImage = old_image_url || dbOldImage || "";
+
+    const newImagePath = replaceImageByType(
       "item",
       item_images,
-      old_image_url,
+      effectiveOldImage,
       uploadedFile
     );
 
-    console.log(uploadedFile)
-    const pool = await connection.connectToDatabase();
-
-    await pool
+    const result = await pool
       .request()
       .input("mode", sql.NVarChar, "U")
       .input("company_code", sql.NVarChar, company_code || "")
@@ -15760,10 +15892,10 @@ const ItemUpdate = async (req, res) => {
       .input("Item_BaseUOM", sql.NVarChar, Item_BaseUOM || "")
       .input("Item_SecondaryUOM", sql.NVarChar, Item_SecondaryUOM || "")
       .input("Item_short_name", sql.NVarChar, Item_short_name || "")
-      .input("Item_Last_salesRate_ExTax", sql.Decimal(12, 2),toDecimalOrZero(Item_Last_salesRate_ExTax))
-      .input("Item_Last_salesRate_IncludingTax", sql.Decimal(12, 2),toDecimalOrZero(Item_Last_salesRate_IncludingTax))
-      .input("Item_std_purch_price", sql.Decimal(12, 2),toDecimalOrZero(Item_std_purch_price))
-      .input("Item_std_sales_price", sql.Decimal(12, 2),toDecimalOrZero(Item_std_sales_price))
+      .input("Item_Last_salesRate_ExTax", sql.Decimal(12, 2), toDecimalOrZero(Item_Last_salesRate_ExTax))
+      .input("Item_Last_salesRate_IncludingTax", sql.Decimal(12, 2), toDecimalOrZero(Item_Last_salesRate_IncludingTax))
+      .input("Item_std_purch_price", sql.Decimal(12, 2), toDecimalOrZero(Item_std_purch_price))
+      .input("Item_std_sales_price", sql.Decimal(12, 2), toDecimalOrZero(Item_std_sales_price))
       .input("Item_stock_code", sql.VarChar, Item_stock_code || "")
       .input("Item_purch_tax_type", sql.VarChar, Item_purch_tax_type || "")
       .input("Item_sales_tax_type", sql.VarChar, Item_sales_tax_type || "")
@@ -15777,7 +15909,7 @@ const ItemUpdate = async (req, res) => {
       .input("Item_other_purch_taxtype", sql.VarChar, Item_other_purch_taxtype || "")
       .input("Item_other_sales_taxtype", sql.VarChar, Item_other_sales_taxtype || "")
       .input("MRP_price", sql.Decimal(10, 2), toDecimalOrZero(MRP_price))
-      .input("discount_Percentage",sql.Decimal(5, 2),toDecimalOrZero(discount_Percentage))
+      .input("discount_Percentage", sql.Decimal(5, 2), toDecimalOrZero(discount_Percentage))
       .input("item_group_code", sql.NVarChar, item_group_code || "")
       .input("created_by", sql.NVarChar, created_by || "")
       .input("modified_by", sql.NVarChar, modified_by || "")
@@ -15793,6 +15925,7 @@ const ItemUpdate = async (req, res) => {
       success: true,
       message: "Edited data saved successfully",
       item_images: newImagePath,
+      rowsAffected: result.rowsAffected,
     });
   } catch (err) {
     console.error("Error", err);
@@ -34350,49 +34483,79 @@ const Item_Category_MasterInsert = async (req, res) => {
     Source_System,
     Sync_Status,
     company_code,
-    created_by
+    product_count,
+    category_slug,
+    Item_Category_Image,
+    location_code,
+    created_by,
   } = req.body;
 
-  let Item_Category_Image = null;
-  if (req.file) {
-    Item_Category_Image = req.file.buffer;
-  }
-
-  const Is_Active = (req.body.Is_Active === 1 || req.body.Is_Active === "1" || req.body.Is_Active === true || req.body.status === "Active") ? 1 : 0;
-  const Is_Default = (req.body.Is_Default === 1 || req.body.Is_Default === "1" || req.body.Is_Default === true) ? 1 : 0;
-  const Is_Deleted = (req.body.Is_Deleted === 1 || req.body.Is_Deleted === "1" || req.body.Is_Deleted === true) ? 1 : 0;
+  const Is_Active =
+    req.body.Is_Active === 1 ||
+    req.body.Is_Active === "1" ||
+    req.body.Is_Active === true ||
+    req.body.status === "Active"
+      ? 1
+      : 0;
+  const Is_Default =
+    req.body.Is_Default === 1 ||
+    req.body.Is_Default === "1" ||
+    req.body.Is_Default === true
+      ? 1
+      : 0;
+  const Is_Deleted =
+    req.body.Is_Deleted === 1 ||
+    req.body.Is_Deleted === "1" ||
+    req.body.Is_Deleted === true
+      ? 1
+      : 0;
 
   try {
+    const uploadedFile = extractUploadedFile(req, "Item_Category_Image");
+    const localCategoryImagePath = saveImageByType(
+      "category",
+      Item_Category_Image,
+      uploadedFile
+    );
 
-    pool = await sql.connect(dbConfig);
+    const pool = await connection.connectToDatabase();
 
     await pool
       .request()
       .input("mode", sql.NVarChar, "I")
-      .input("Item_Category_ID", sql.NVarChar, Item_Category_ID)
-      .input("Item_Category_Code", sql.NVarChar, Item_Category_Code)
-      .input("Item_Category_Name", sql.NVarChar, Item_Category_Name)
-      .input("Item_Category_Description", sql.NVarChar, Item_Category_Description)
-      .input("Item_Category_Image", sql.VarBinary, Item_Category_Image)
-      .input("Region_Code", sql.NVarChar, Region_Code)
-      .input("Country_Code", sql.NVarChar, Country_Code)
+      .input("Item_Category_ID", sql.NVarChar, Item_Category_ID || "")
+      .input("Item_Category_Code", sql.NVarChar, Item_Category_Code || "")
+      .input("Item_Category_Name", sql.NVarChar, Item_Category_Name || "")
+      .input("Item_Category_Description", sql.NVarChar, Item_Category_Description || "")
+      .input("Item_Category_Image", sql.NVarChar(sql.MAX), localCategoryImagePath)
+      .input("Region_Code", sql.NVarChar, Region_Code || "")
+      .input("Country_Code", sql.NVarChar, Country_Code || "")
       .input("Is_Active", sql.Bit, Is_Active)
       .input("Is_Deleted", sql.Bit, Is_Deleted)
       .input("Is_Default", sql.Bit, Is_Default)
-      .input("Display_Order", sql.Int, Display_Order)
-      .input("Record_Version", sql.Int, Record_Version)
-      .input("Row_GUID", sql.NVarChar, Row_GUID)
-      .input("Source_System", sql.NVarChar, Source_System)
-      .input("Sync_Status", sql.NVarChar, Sync_Status)
-      .input("company_code", sql.NVarChar, company_code)
-      .input("created_by", sql.NVarChar, created_by)
-      .query(`EXEC sp_Item_Category_Master  @mode, @Item_Category_ID, @Item_Category_Code, @Item_Category_Name,@Item_Category_Description, @Item_Category_Image,
-      @Region_Code, @Country_Code, @Is_Active, @Is_Deleted,@Is_Default, @Display_Order, @Record_Version,@Row_GUID, @Source_System, @Sync_Status,'', @company_code, @created_by, '', '', ''`);
+      .input("Display_Order", sql.Int, Number(Display_Order) || 0)
+      .input("Record_Version", sql.Int, Number(Record_Version) || 0)
+      .input("Row_GUID", sql.NVarChar, Row_GUID || "")
+      .input("Source_System", sql.NVarChar, Source_System || "")
+      .input("Sync_Status", sql.NVarChar, Sync_Status || "")
+      .input("company_code", sql.NVarChar, company_code || "")
+      .input("product_count", sql.NVarChar, product_count || "")
+      .input("category_slug", sql.NVarChar, category_slug || "")
+      .input("location_code", sql.NVarChar, location_code || "")
+      .input("created_by", sql.NVarChar, created_by || "")
+      .query(
+        `EXEC sp_Item_Category_Master_test  @mode, @Item_Category_ID, @Item_Category_Code, @Item_Category_Name,@Item_Category_Description, @Item_Category_Image,
+        @Region_Code, @Country_Code, @Is_Active, @Is_Deleted,@Is_Default, @Display_Order, @Record_Version,@Row_GUID, @Source_System, @Sync_Status,'', @company_code, @location_code, @product_count, @category_slug, @created_by, '', '', ''`
+      );
 
-    return res.status(200).json({ success: true, message: 'Data inserted successfully' });
+    return res.status(200).json({
+      success: true,
+      message: "Data inserted successfully",
+      Item_Category_Image: localCategoryImagePath,
+    });
   } catch (err) {
     console.error("Error ", err);
-    res.status(500).json({ message: err.message || "Internal Server Error" });
+    return res.status(500).json({ message: err.message || "Internal Server Error" });
   }
 };
 
@@ -34408,77 +34571,141 @@ const Item_Category_MasterUpdate = async (req, res) => {
     Record_Version,
     status,
     modified_by,
-    Keyfield
+    Keyfield,
+    product_count,
+    location_code,
+    category_slug,
+    Item_Category_Image,
+    old_image_url,
   } = req.body;
 
-
-  let Item_Category_Image = null;
-  if (req.file) Item_Category_Image = req.file.buffer;
-
-  const Is_Active = (req.body.Is_Active === 1 || req.body.Is_Active === "1" || req.body.Is_Active === true || req.body.status === "Active") ? 1 : 0;
-  const Is_Default = (req.body.Is_Default === 1 || req.body.Is_Default === "1" || req.body.Is_Default === true) ? 1 : 0;
+  const Is_Active =
+    req.body.Is_Active === 1 ||
+    req.body.Is_Active === "1" ||
+    req.body.Is_Active === true ||
+    req.body.status === "Active"
+      ? 1
+      : 0;
+  const Is_Default =
+    req.body.Is_Default === 1 ||
+    req.body.Is_Default === "1" ||
+    req.body.Is_Default === true
+      ? 1
+      : 0;
 
   try {
-    pool = await connection.connectToDatabase();
+    const uploadedFile = extractUploadedFile(req, "Item_Category_Image");
+    const pool = await connection.connectToDatabase();
 
-    await pool.request()
+    const dbOldImage = await getExistingCategoryImageFromDb(pool, {
+      Keyfield,
+      Item_Category_Code,
+      location_code,
+      company_code,
+    });
+    const effectiveOldImage = old_image_url || dbOldImage || "";
+
+    const newCategoryImagePath = replaceImageByType(
+      "category",
+      Item_Category_Image,
+      effectiveOldImage,
+      uploadedFile,
+    );
+
+    await pool
+      .request()
       .input("mode", sql.NVarChar, "U")
-      .input("Item_Category_Code", sql.NVarChar, Item_Category_Code)
-      .input("Item_Category_Name", sql.NVarChar, Item_Category_Name)
-      .input("Item_Category_Description", sql.NVarChar, Item_Category_Description)
-      .input("Item_Category_Image", sql.VarBinary, Item_Category_Image)
-      .input("Region_Code", sql.NVarChar, Region_Code)
-      .input("Country_Code", sql.NVarChar, Country_Code)
+      .input("Item_Category_Code", sql.NVarChar, Item_Category_Code || "")
+      .input("Item_Category_Name", sql.NVarChar, Item_Category_Name || "")
+      .input(
+        "Item_Category_Description",
+        sql.NVarChar,
+        Item_Category_Description || "",
+      )
+      .input("Item_Category_Image", sql.NVarChar(sql.MAX), newCategoryImagePath)
+      .input("Region_Code", sql.NVarChar, Region_Code || "")
+      .input("Country_Code", sql.NVarChar, Country_Code || "")
       .input("Is_Active", sql.Bit, Is_Active)
       .input("Is_Default", sql.Bit, Is_Default)
-      .input("Display_Order", sql.Int, Display_Order)
-      .input("Record_Version", sql.Int, Record_Version)
-      .input("Keyfield", sql.NVarChar, Keyfield)
-      .input("company_code", sql.NVarChar, company_code)
-      .input("modified_by", sql.NVarChar, modified_by)
-      .query(`EXEC sp_Item_Category_Master @mode,'',@Item_Category_Code,@Item_Category_Name,@Item_Category_Description,@Item_Category_Image,
-        @Region_Code,@Country_Code,@Is_Active,0,@Is_Default,@Display_Order,@Record_Version,'','',0,@Keyfield,@company_code,'','',@modified_by,''`);
+      .input("Display_Order", sql.Int, Number(Display_Order) || 0)
+      .input("Record_Version", sql.Int, Number(Record_Version) || 0)
+      .input("Keyfield", sql.NVarChar, Keyfield || "")
+      .input("company_code", sql.NVarChar, company_code || "")
+      .input("product_count", sql.NVarChar, product_count || "")
+      .input("category_slug", sql.NVarChar, category_slug || "")
+      .input("location_code", sql.NVarChar, location_code || "")
+      .input("modified_by", sql.NVarChar, modified_by || "")
+      .query(
+        `EXEC sp_Item_Category_Master_test @mode,'',@Item_Category_Code,@Item_Category_Name,@Item_Category_Description,@Item_Category_Image,
+        @Region_Code,@Country_Code,@Is_Active,0,@Is_Default,@Display_Order,@Record_Version,'','',0,@Keyfield,@company_code, @location_code, @product_count, @category_slug,'','',@modified_by,''`,
+      );
 
-    res.status(200).json("Updated successfully");
-
+    return res.status(200).json({
+      success: true,
+      message: "Updated successfully",
+      Item_Category_Image: newCategoryImagePath,
+    });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return res.status(500).json({ message: error.message });
   }
 };
 
 const Item_Category_MasterDelete = async (req, res) => {
-  const { keyfields, modified_by } = req.body;
+  const { keyfields, modified_by, location_code, company_code, categories } =
+    req.body;
 
   if (!keyfields || keyfields.length === 0) {
     return res.status(400).json({ message: "No keyfields provided" });
   }
 
+  const categoryItems = Array.isArray(categories) ? categories : [];
+
   try {
-    const pool = await sql.connect(dbConfig);
+    const pool = await connection.connectToDatabase();
 
     for (const keyfield of keyfields) {
-      await pool.request()
+      const matched = categoryItems.find((c) => c.Keyfield === keyfield);
+      const rowLocationCode = matched?.location_code || location_code || "";
+      const rowCompanyCode = matched?.company_code || company_code || "";
+
+      const dbImage = await getExistingCategoryImageFromDb(pool, {
+        Keyfield: keyfield,
+        Item_Category_Code: matched?.Item_Category_Code || "",
+        location_code: rowLocationCode,
+        company_code: rowCompanyCode,
+      });
+      const imageToDelete = dbImage || matched?.Item_Category_Image || "";
+
+      await pool
+        .request()
         .input("mode", sql.NVarChar, "D")
-        .input("Keyfield", sql.NVarChar, keyfield)
-        .input("modified_by", sql.NVarChar, modified_by)
-        .query(`EXEC sp_Item_Category_Master @mode, '', '', '', '', '', '', '', 0, 0, 0, 0, '', '','', '',@Keyfield,'', '','', @modified_by, ''`);
+        .input("Keyfield", sql.NVarChar, keyfield || "")
+        .input("location_code", sql.NVarChar, rowLocationCode)
+        .input("company_code", sql.NVarChar, rowCompanyCode)
+        .input("modified_by", sql.NVarChar, modified_by || "")
+        .query(
+          `EXEC sp_Item_Category_Master_test @mode, '', '', '', '', '', '', '', 0, 0, 0, 0, '', '','', '',@Keyfield,@company_code,@location_code,0,'', '','', @modified_by, ''`,
+        );
+
+      if (imageToDelete) {
+        deleteImageByType("category", imageToDelete);
+      }
     }
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
-      message: "Item categories deleted successfully"
+      message: "Item categories deleted successfully",
     });
-
   } catch (err) {
     console.error("Delete Error:", err);
-    res.status(500).json({
-      message: err.message || "Internal Server Error"
+    return res.status(500).json({
+      message: err.message || "Internal Server Error",
     });
   }
 };
 
 const Categorysearch = async (req, res) => {
-  const { company_code, Item_Category_Code, Item_Category_Name, Item_Category_Description, Region_Code, Is_Active, Is_Default, Display_Order } = req.body;
+  const { company_code, Item_Category_Code, Item_Category_Name, Item_Category_Description, Region_Code, Is_Active, Is_Default, location_code, Display_Order } = req.body;
 
   try {
     const pool = await connection.connectToDatabase();
@@ -34494,7 +34721,8 @@ const Categorysearch = async (req, res) => {
       .input("Is_Default", sql.NVarChar, Is_Default)
       .input("Is_Active", sql.NVarChar, Is_Active)
       .input("Display_Order", sql.NVarChar, Display_Order)
-      .query(`EXEC sp_Item_Category_Master @mode,'',@Item_Category_Code,@Item_Category_Name,@Item_Category_Description,'',@Region_Code,'',@Is_Active,0,@Is_Default,@Display_Order,'','','','','',@company_code,'','','',''`);
+      .input("location_code", sql.NVarChar, location_code)
+      .query(`EXEC sp_Item_Category_Master_test @mode,'',@Item_Category_Code,@Item_Category_Name,@Item_Category_Description,'',@Region_Code,'',@Is_Active,0,@Is_Default,@Display_Order,'','','','','',@company_code,@location_code,0,'','','','',''`);
 
     if (result.recordset.length > 0) {
       res.status(200).json(result.recordset);
@@ -34508,7 +34736,7 @@ const Categorysearch = async (req, res) => {
 };
 
 const CategoryFetch = async (req, res) => {
-  const { company_code } = req.body;
+  const { company_code, location_code } = req.body;
 
   try {
     const pool = await connection.connectToDatabase();
@@ -34517,7 +34745,8 @@ const CategoryFetch = async (req, res) => {
       .request()
       .input("mode", sql.NVarChar, "IC")
       .input("company_code", sql.NVarChar, company_code)
-      .query(`EXEC sp_Item_Category_Master @mode,'','','','','','','',0,0,0,0,'','','','','',@company_code,'','','',''`);
+      .input("location_code", sql.NVarChar, location_code)
+      .query(`EXEC sp_Item_Category_Master_test @mode,'','','','','','','',0,0,0,0,'','','','','',@company_code, @location_code, 0,'','','','',''`);
 
     if (result.recordset.length > 0) {
       res.status(200).json(result.recordset);
@@ -34537,48 +34766,75 @@ const Item_Category_MasterUpdateRow = async (req, res) => {
     return res.status(400).json("Invalid or empty editedData array");
   }
 
+  const headerCompanyCode = req.headers["company_code"] || "";
+  const headerModifiedBy = req.headers["modified-by"] || "";
+
   try {
     const pool = await connection.connectToDatabase();
 
     for (const row of editedData) {
-
-      let Item_Category_Image = null;
+      let categoryImagePath = "";
       if (row.Item_Category_Image?.type === "Buffer") {
-        Item_Category_Image = Buffer.from(row.Item_Category_Image.data);
+        const base64Str = `data:image/jpeg;base64,${Buffer.from(
+          row.Item_Category_Image.data
+        ).toString("base64")}`;
+        categoryImagePath = saveImageByType("category", base64Str, null);
+      } else {
+        categoryImagePath = saveImageByType(
+          "category",
+          row.raw_category_image || row.Item_Category_Image || "",
+          null
+        );
       }
 
-      const Is_Active = (row.Is_Active === true || row.Is_Active === 1 || row.Is_Active === "1" || row.status === "Active") ? 1 : 0;
-      const Is_Default = (row.Is_Default === true || row.Is_Default === 1 || row.Is_Default === "1") ? 1 : 0;
+      const Is_Active =
+        row.Is_Active === true ||
+        row.Is_Active === 1 ||
+        row.Is_Active === "1" ||
+        row.status === "Active"
+          ? 1
+          : 0;
+      const Is_Default =
+        row.Is_Default === true ||
+        row.Is_Default === 1 ||
+        row.Is_Default === "1"
+          ? 1
+          : 0;
 
-      await pool.request()
+      await pool
+        .request()
         .input("mode", sql.NVarChar, "U")
-        .input("Item_Category_Code", sql.NVarChar, row.Item_Category_Code)
-        .input("Item_Category_Name", sql.NVarChar, row.Item_Category_Name)
-        .input("Item_Category_Description", sql.NVarChar, row.Item_Category_Description)
-        .input("Item_Category_Image", sql.VarBinary(sql.MAX), Item_Category_Image)
-        .input("Region_Code", sql.NVarChar, row.Region_Code)
-        .input("Country_Code", sql.NVarChar, row.Country_Code)
+        .input("Item_Category_Code", sql.NVarChar, row.Item_Category_Code || "")
+        .input("Item_Category_Name", sql.NVarChar, row.Item_Category_Name || "")
+        .input("Item_Category_Description", sql.NVarChar, row.Item_Category_Description || "")
+        .input("Item_Category_Image", sql.NVarChar(sql.MAX), categoryImagePath)
+        .input("Region_Code", sql.NVarChar, row.Region_Code || "")
+        .input("Country_Code", sql.NVarChar, row.Country_Code || "")
         .input("Is_Active", sql.Bit, Is_Active)
         .input("Is_Default", sql.Bit, Is_Default)
-        .input("Display_Order", sql.Int, row.Display_Order)
-        .input("Record_Version", sql.Int, row.Record_Version)
-        .input("Keyfield", sql.NVarChar, row.Keyfield)
-        .input("company_code", sql.NVarChar, req.headers['company_code'])
-        .input("modified_by", sql.NVarChar, req.headers["modified-by"])
-        .query(`EXEC sp_Item_Category_Master @mode,'',@Item_Category_Code,@Item_Category_Name,@Item_Category_Description,@Item_Category_Image,
-        @Region_Code,@Country_Code,@Is_Active,0,@Is_Default,@Display_Order,@Record_Version,'','',0,@Keyfield,@company_code,'','',@modified_by,''`);
+        .input("Display_Order", sql.Int, Number(row.Display_Order) || 0)
+        .input("Record_Version", sql.Int, Number(row.Record_Version) || 0)
+        .input("Keyfield", sql.NVarChar, row.Keyfield || "")
+        .input("product_count", sql.NVarChar, row.product_count || "")
+        .input("category_slug", sql.NVarChar, row.category_slug || "")
+        .input("location_code", sql.NVarChar, row.location_code || "")
+        .input("company_code", sql.NVarChar, row.company_code || headerCompanyCode)
+        .input("modified_by", sql.NVarChar, row.modified_by || headerModifiedBy)
+        .query(
+          `EXEC sp_Item_Category_Master_test @mode,'',@Item_Category_Code,@Item_Category_Name,@Item_Category_Description,@Item_Category_Image,
+          @Region_Code,@Country_Code,@Is_Active,0,@Is_Default,@Display_Order,@Record_Version,'','',0,@Keyfield,@company_code,@location_code,@product_count, @category_slug,'','',@modified_by,''`
+        );
     }
 
-    res.status(200).json("Item Category rows updated successfully");
-
+    return res.status(200).json("Item Category rows updated successfully");
   } catch (error) {
     console.error("Item Category Update Error:", error);
-    res.status(500).json({ message: error.message || "Internal Server Error" });
+    return res.status(500).json({ message: error.message || "Internal Server Error" });
   }
 };
 
 const getCategoryData = async (req, res) => {
-  const { company_code, Keyfield } = req.body;
+  const { company_code, location_code, Keyfield } = req.body;
 
   try {
     const pool = await connection.connectToDatabase();
@@ -34587,8 +34843,9 @@ const getCategoryData = async (req, res) => {
       .request()
       .input("mode", sql.NVarChar, "GCD")
       .input("company_code", sql.NVarChar, company_code)
+      .input("location_code", sql.NVarChar, location_code)
       .input("Keyfield", sql.NVarChar, Keyfield)
-      .query(`EXEC sp_Item_Category_Master @mode,'','','','','','','',0,0,0,0,'','','','',@Keyfield,@company_code,'','','',''`);
+      .query(`EXEC sp_Item_Category_Master_test @mode,'','','','','','','',0,0,0,0,'','','','',@Keyfield,@company_code,@location_code,0,'','','','',''`);
 
     if (result.recordset.length > 0) {
       res.status(200).json(result.recordset);
@@ -34600,6 +34857,7 @@ const getCategoryData = async (req, res) => {
     return res.status(500).json({ message: err.message || "Internal Server Error" });
   }
 };
+
 
 const getDefault = async (req, res) => {
   const { company_code } = req.body;

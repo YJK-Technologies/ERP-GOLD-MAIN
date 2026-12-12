@@ -20,10 +20,18 @@ app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
 });
 
-app.use("/items",
+app.use("/products",
   (req, res, next) => {
     res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     next();
   },
-  express.static("D:\\yjk_uploads\\items")
+  express.static("D:\\yjk_uploads\\products")
+);
+
+app.use("/categories",
+  (req, res, next) => {
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+    next();
+  },
+  express.static("D:\\yjk_uploads\\categories")
 );
