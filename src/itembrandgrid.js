@@ -179,7 +179,9 @@ function ItemBrandGrid() {
     })
       .then((response) => response.json())
       .then((data) => {
-        const groupCodeOption = data.map((option) => option.attributedetails_name);
+        const groupCodeOption = data.map(
+          (option) => option.attributedetails_name,
+        );
         setItemGroupCodeDrop(groupCodeOption);
       })
       .catch((error) => console.error("Error fetching data:", error));
@@ -231,12 +233,9 @@ function ItemBrandGrid() {
     if (!imagePath) return "";
 
     // Extract only image filename
-    const imageName = imagePath
-      .replace(/\\/g, "/")
-      .split("/")
-      .pop();
+    const imageName = imagePath.replace(/\\/g, "/").split("/").pop();
 
-    return `${config.apiBaseUrl}/items/${encodeURIComponent(imageName)}`;
+    return `${config.apiBaseUrl}/products/${encodeURIComponent(imageName)}`;
   };
 
   const handleSearch = async () => {
@@ -260,10 +259,23 @@ function ItemBrandGrid() {
       });
       if (response.ok) {
         const searchData = await response.json();
-        const updatedData = searchData.map((item) => ({
-          ...item,
-          item_images: getItemImageUrl(item.item_images),
-        }));
+        const updatedData = searchData.map((item) => {
+          const rawPath = item.item_images || "";
+          const fileName = rawPath
+            ? rawPath.replace(/\\/g, "/").split("/").pop()
+            : "";
+          const fullLocalPath = fileName
+            ? rawPath.includes("\\") || rawPath.includes("/")
+              ? rawPath
+              : `D:\\yjk_uploads\\products\\${fileName}`
+            : "";
+
+          return {
+            ...item,
+            raw_item_image: fullLocalPath,
+            item_images: getItemImageUrl(rawPath),
+          };
+        });
         setRowData(updatedData);
         console.log("Data fetched successfully", updatedData);
       } else if (response.status === 404) {
@@ -291,7 +303,6 @@ function ItemBrandGrid() {
     }
     return window.btoa(binary);
   };
-
 
   const columnDefs = [
     {
@@ -378,7 +389,6 @@ function ItemBrandGrid() {
         justifyContent: "center",
       },
       cellRenderer: (params) => {
-
         if (!params.value) {
           return "No Image";
         }
@@ -855,11 +865,44 @@ function ItemBrandGrid() {
   const saveEditedData = async () => {
     const company_code = sessionStorage.getItem("selectedCompanyCode");
     const modified_by = sessionStorage.getItem("selectedUserCode");
-    const selectedRowsData = editedData.filter((row) =>
-      selectedRows.some(
-        (selectedRow) => selectedRow.Item_code === row.Item_code,
-      ),
-    );
+    const selectedRowsData = editedData
+      .filter((row) =>
+        selectedRows.some(
+          (selectedRow) => selectedRow.Item_code === row.Item_code,
+        ),
+      )
+      .map((row) => {
+        const urlOrPath = row.raw_item_image || row.item_images || "";
+        let fileName = "";
+
+        if (urlOrPath) {
+          try {
+            if (
+              urlOrPath.startsWith("http://") ||
+              urlOrPath.startsWith("https://")
+            ) {
+              fileName = decodeURIComponent(
+                new URL(urlOrPath).pathname.split("/").pop() || "",
+              );
+            } else {
+              fileName = decodeURIComponent(
+                urlOrPath.replace(/\\/g, "/").split("/").pop() || "",
+              );
+            }
+          } catch {
+            fileName = urlOrPath.replace(/\\/g, "/").split("/").pop() || "";
+          }
+        }
+
+        const localImagePath = fileName
+          ? `D:\\yjk_uploads\\products\\${fileName}`
+          : "";
+
+        return {
+          ...row,
+          item_images: localImagePath,
+        };
+      });
 
     if (selectedRowsData.length === 0) {
       toast.warning(
@@ -880,10 +923,11 @@ function ItemBrandGrid() {
               company_code: company_code,
               "Modified-By": modified_by,
             },
-
-            body: JSON.stringify({ editedData: selectedRowsData }), // Send only the selected rows for saving
-            company_code: company_code,
-            modified_by: modified_by,
+            body: JSON.stringify({
+              editedData: selectedRowsData,
+              company_code: company_code,
+              modified_by: modified_by,
+            }),
           });
 
           if (response.status === 200) {
@@ -920,6 +964,10 @@ function ItemBrandGrid() {
     const company_code = sessionStorage.getItem("selectedCompanyCode");
     const modified_by = sessionStorage.getItem("selectedUserCode");
     const Item_codesToDelete = selectedRows.map((row) => row.Item_code);
+    const itemsPayload = selectedRows.map((row) => ({
+      Item_code: row.Item_code,
+      item_images: row.raw_item_image || row.item_images || "",
+    }));
 
     showConfirmationToast(
       "Are you sure you want to Delete the data in the selected rows?",
@@ -935,7 +983,10 @@ function ItemBrandGrid() {
                 company_code: company_code,
                 "Modified-By": modified_by,
               },
-              body: JSON.stringify({ Item_codes: Item_codesToDelete }),
+              body: JSON.stringify({
+                Item_codes: Item_codesToDelete,
+                items: itemsPayload,
+              }),
               company_code: company_code,
               modified_by: modified_by,
             },
@@ -1009,53 +1060,53 @@ function ItemBrandGrid() {
               {["add", "all permission"].some((permission) =>
                 itemBrandPermission.includes(permission),
               ) && (
-                  <addbutton
-                    className="purbut"
-                    onClick={handleNavigateToForm}
-                    required
-                    title="Add Item"
-                  >
-                    {" "}
-                    <i class="fa-solid fa-user-plus"></i>{" "}
-                  </addbutton>
-                )}
+                <addbutton
+                  className="purbut"
+                  onClick={handleNavigateToForm}
+                  required
+                  title="Add Item"
+                >
+                  {" "}
+                  <i class="fa-solid fa-user-plus"></i>{" "}
+                </addbutton>
+              )}
               {["delete", "all permission"].some((permission) =>
                 itemBrandPermission.includes(permission),
               ) && (
-                  <delbutton
-                    className="purbut"
-                    onClick={deleteSelectedRows}
-                    required
-                    title="Delete"
-                  >
-                    <i class="fa-solid fa-user-minus"></i>
-                  </delbutton>
-                )}
+                <delbutton
+                  className="purbut"
+                  onClick={deleteSelectedRows}
+                  required
+                  title="Delete"
+                >
+                  <i class="fa-solid fa-user-minus"></i>
+                </delbutton>
+              )}
               {["update", "all permission"].some((permission) =>
                 itemBrandPermission.includes(permission),
               ) && (
-                  <savebutton
-                    class="purbut"
-                    onClick={saveEditedData}
-                    required
-                    title="Update"
-                  >
-                    <i class="fa-solid fa-floppy-disk"></i>
-                  </savebutton>
-                )}
+                <savebutton
+                  class="purbut"
+                  onClick={saveEditedData}
+                  required
+                  title="Update"
+                >
+                  <i class="fa-solid fa-floppy-disk"></i>
+                </savebutton>
+              )}
 
               {["all permission", "view"].some((permission) =>
                 itemBrandPermission.includes(permission),
               ) && (
-                  <printbutton
-                    class="purbut"
-                    onClick={generateReport}
-                    required
-                    title="Generate Report"
-                  >
-                    <i class="fa-solid fa-print"></i>
-                  </printbutton>
-                )}
+                <printbutton
+                  class="purbut"
+                  onClick={generateReport}
+                  required
+                  title="Generate Report"
+                >
+                  <i class="fa-solid fa-print"></i>
+                </printbutton>
+              )}
             </div>
 
             <div class="mobileview">
@@ -1079,37 +1130,37 @@ function ItemBrandGrid() {
                       {["add", "all permission"].some((permission) =>
                         itemBrandPermission.includes(permission),
                       ) && (
-                          <icon class="icon" onClick={handleNavigateToForm}>
-                            <i class="fa-solid fa-user-plus"></i>{" "}
-                          </icon>
-                        )}
+                        <icon class="icon" onClick={handleNavigateToForm}>
+                          <i class="fa-solid fa-user-plus"></i>{" "}
+                        </icon>
+                      )}
                     </li>
                     <li class="iconbutton  d-flex justify-content-center text-danger">
                       {["delete", "all permission"].some((permission) =>
                         itemBrandPermission.includes(permission),
                       ) && (
-                          <icon class="icon" onClick={deleteSelectedRows}>
-                            <i class="fa-solid fa-user-minus"></i>
-                          </icon>
-                        )}
+                        <icon class="icon" onClick={deleteSelectedRows}>
+                          <i class="fa-solid fa-user-minus"></i>
+                        </icon>
+                      )}
                     </li>
                     <li class="iconbutton  d-flex justify-content-center text-primary ">
                       {["update", "all permission"].some((permission) =>
                         itemBrandPermission.includes(permission),
                       ) && (
-                          <icon class="icon" onClick={saveEditedData}>
-                            <i class="fa-solid fa-floppy-disk"></i>
-                          </icon>
-                        )}{" "}
+                        <icon class="icon" onClick={saveEditedData}>
+                          <i class="fa-solid fa-floppy-disk"></i>
+                        </icon>
+                      )}{" "}
                     </li>
                     <li class="iconbutton  d-flex justify-content-center ">
                       {["all permission", "view"].some((permission) =>
                         itemBrandPermission.includes(permission),
                       ) && (
-                          <icon class="icon" onClick={generateReport}>
-                            <i class="fa-solid fa-print"></i>
-                          </icon>
-                        )}
+                        <icon class="icon" onClick={generateReport}>
+                          <i class="fa-solid fa-print"></i>
+                        </icon>
+                      )}
                     </li>
                   </ul>
                 </div>

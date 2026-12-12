@@ -121,70 +121,92 @@ function AddCategoryScreen() {
     return new File([fileBlob], fileName, { type: mime[1] });
   };
 
-  const fetchCategoryData = async () => {
-    setLoading(true);
-    try {
-      const response = await fetch(`${config.apiBaseUrl}/getCategoryData`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          Keyfield: routeKeyfield,
-          company_code,
-        }),
-      });
+  const getCategoryImageUrl = (imagePath) => {
+  if (!imagePath) return "";
+  if (typeof imagePath === "string" && imagePath.startsWith("data:image/")) {
+    return imagePath;
+  }
 
-      const data = await response.json();
+  const rawStr =
+    typeof imagePath === "object" && imagePath?.data
+      ? ""
+      : String(imagePath);
 
-      if (response.ok && data.length > 0) {
-        const category = data[0];
+  if (!rawStr) return "";
 
-        setItem_Category_Code(category.Item_Category_Code || "");
-        setItem_Category_Name(category.Item_Category_Name || "");
-        setItem_Category_Description(category.Item_Category_Description || "");
-        setRecord_Version(category.Record_Version || 0);
-        setDisplay_Order(category.Display_Order || 0);
-        setKeyfield(category.Keyfield || "");
-        setRegion_Code(category.Region_Code || "");
-        setCountry_Code(category.Country_Code || "");
+  const fileName = rawStr.replace(/\\/g, "/").split("/").pop();
+  if (!fileName) return "";
 
-        const isDefaultBit =
-          category.Is_Default === true ||
-          category.Is_Default === 1 ||
-          category.Is_Default === "1";
-        setIs_Default(isDefaultBit);
+  return `${config.apiBaseUrl}/categories/${encodeURIComponent(fileName)}`;
+};
 
-        const isActiveBit =
-          category.Is_Active === true ||
-          category.Is_Active === 1 ||
-          category.Is_Active === "1" ||
-          category.Is_Active === "Active";
+const fetchCategoryData = async () => {
+  setLoading(true);
+  try {
+    const response = await fetch(`${config.apiBaseUrl}/getCategoryData`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        Keyfield: routeKeyfield,
+        company_code,
+        location_code: sessionStorage.getItem("selectedLocationCode"),
+      }),
+    });
 
-        const targetStatusValue = isActiveBit ? "Active" : "Close";
-        const statusOption = filteredOptionStatus.find(
-          (opt) => opt.value === targetStatusValue
-        ) || { value: targetStatusValue, label: targetStatusValue };
+    const data = await response.json();
 
-        setSelectedStatus(statusOption);
-        setStatus(statusOption.value);
+    if (response.ok && data.length > 0) {
+      const category = data[0];
 
-        if (category.Item_Category_Image && category.Item_Category_Image.data) {
-          const base64Image = arrayBufferToBase64(category.Item_Category_Image.data);
-          const dataUrl = `data:image/jpeg;base64,${base64Image}`;
-          const file = base64ToFile(dataUrl, "Item_Category_Image.jpg");
-          setSelectedImage(dataUrl);
-          setItem_Category_Image(file);
-        } else {
-          setSelectedImage(null);
-          setItem_Category_Image(null);
-        }
+      setItem_Category_Code(category.Item_Category_Code || "");
+      setItem_Category_Name(category.Item_Category_Name || "");
+      setItem_Category_Description(category.Item_Category_Description || "");
+      setRecord_Version(category.Record_Version || 0);
+      setDisplay_Order(category.Display_Order || 0);
+      setKeyfield(category.Keyfield || "");
+      setRegion_Code(category.Region_Code || "");
+      setCountry_Code(category.Country_Code || "");
+
+      const isDefaultBit =
+        category.Is_Default === true ||
+        category.Is_Default === 1 ||
+        category.Is_Default === "1";
+      setIs_Default(isDefaultBit);
+
+      const isActiveBit =
+        category.Is_Active === true ||
+        category.Is_Active === 1 ||
+        category.Is_Active === "1" ||
+        category.Is_Active === "Active";
+
+      const targetStatusValue = isActiveBit ? "Active" : "Close";
+      const statusOption = filteredOptionStatus.find(
+        (opt) => opt.value === targetStatusValue,
+      ) || { value: targetStatusValue, label: targetStatusValue };
+
+      setSelectedStatus(statusOption);
+      setStatus(statusOption.value);
+
+      if (typeof category.Item_Category_Image === "string" && category.Item_Category_Image) {
+        setSelectedImage(getCategoryImageUrl(category.Item_Category_Image));
+        setItem_Category_Image(null);
+      } else if (category.Item_Category_Image?.data) {
+        const base64Image = arrayBufferToBase64(category.Item_Category_Image.data);
+        const dataUrl = `data:image/jpeg;base64,${base64Image}`;
+        setSelectedImage(dataUrl);
+        setItem_Category_Image(null);
+      } else {
+        setSelectedImage(null);
+        setItem_Category_Image(null);
       }
-    } catch (err) {
-      console.error(err);
-      toast.error("Failed to fetch category details");
-    } finally {
-      setLoading(false);
     }
-  };
+  } catch (err) {
+    console.error(err);
+    toast.error("Failed to fetch category details");
+  } finally {
+    setLoading(false);
+  }
+};
 
   const handleChangeStatus = (selected) => {
     setSelectedStatus(selected);
@@ -226,65 +248,91 @@ function AddCategoryScreen() {
     });
   };
 
-  const handleSave = async () => {
-    if (!Item_Category_Code || !Item_Category_Name || !status) {
-      setError(true);
-      toast.warning("Error: Missing required fields (Code, Name, Status)");
-      return;
+const handleSave = async () => {
+  if (!Item_Category_Code || !Item_Category_Name || !status) {
+    setError(true);
+    toast.warning("Error: Missing required fields (Code, Name, Status)");
+    return;
+  }
+
+  setError(false);
+  setLoading(true);
+  const endpoint =
+    mode === "create"
+      ? "Item_Category_MasterInsert"
+      : "Item_Category_MasterUpdate";
+
+  try {
+    const formData = new FormData();
+    formData.append(
+      "company_code",
+      sessionStorage.getItem("selectedCompanyCode") || "",
+    );
+    formData.append(
+      "location_code",
+      sessionStorage.getItem("selectedLocationCode") || "",
+    );
+    formData.append("Item_Category_Code", Item_Category_Code);
+    formData.append("Item_Category_Name", Item_Category_Name);
+    formData.append(
+      "Item_Category_Description",
+      Item_Category_Description || "",
+    );
+    formData.append("Region_Code", Region_Code || "");
+    formData.append("Country_Code", Country_Code || "");
+    formData.append("Display_Order", Display_Order ?? 0);
+    formData.append("Record_Version", Record_Version ?? 0);
+    formData.append("Is_Active", status === "Active" ? 1 : 0);
+    formData.append("Is_Default", Is_Default ? 1 : 0);
+
+    if (mode === "create") {
+      formData.append(
+        "created_by",
+        sessionStorage.getItem("selectedUserCode") || "",
+      );
+    } else {
+      formData.append("Keyfield", keyfield);
+      formData.append(
+        "created_by",
+        sessionStorage.getItem("selectedUserCode") || "",
+      );
+      formData.append(
+        "modified_by",
+        sessionStorage.getItem("selectedUserCode") || "",
+      );
+
+      const oldImg =
+        typeof selectedImage === "string" &&
+        !selectedImage.startsWith("data:image/") &&
+        !selectedImage.startsWith("blob:")
+          ? selectedImage
+          : "";
+      formData.append("old_image_url", oldImg);
     }
 
-    setError(false);
-    setLoading(true);
-    const endpoint =
-      mode === "create"
-        ? "Item_Category_MasterInsert"
-        : "Item_Category_MasterUpdate";
-
-    try {
-      const formData = new FormData();
-      formData.append("company_code", sessionStorage.getItem("selectedCompanyCode"));
-      formData.append("location_code", sessionStorage.getItem("selectedLocationCode"));
-      formData.append("Item_Category_Code", Item_Category_Code);
-      formData.append("Item_Category_Name", Item_Category_Name);
-      formData.append("Item_Category_Description", Item_Category_Description);
-      formData.append("Region_Code", Region_Code);
-      formData.append("Country_Code", Country_Code);
-      formData.append("Display_Order", Display_Order);
-      formData.append("Record_Version", Record_Version);
-      formData.append("Is_Active", status === "Active" ? 1 : 0);
-      formData.append("Is_Default", Is_Default ? 1 : 0);
-
-      if (mode === "create") {
-        formData.append("created_by", sessionStorage.getItem("selectedUserCode"));
-      } else {
-        formData.append("Keyfield", keyfield);
-        formData.append("created_by", sessionStorage.getItem("selectedUserCode"));
-        formData.append("modified_by", sessionStorage.getItem("selectedUserCode"));
-      }
-
-      if (Item_Category_Image) {
-        formData.append("Item_Category_Image", Item_Category_Image);
-      }
-
-      const response = await fetch(`${config.apiBaseUrl}/${endpoint}`, {
-        method: "POST",
-        body: formData,
-      });
-
-      if (response.ok) {
-        toast.success(
-          `Data ${mode === "create" ? "inserted" : "updated"} successfully!`,
-        );
-      } else {
-        const errorResponse = await response.json();
-        toast.error(errorResponse.message || "Failed to process data");
-      }
-    } catch (error) {
-      toast.error("Error saving data: " + error.message);
-    } finally {
-      setLoading(false);
+    if (Item_Category_Image) {
+      formData.append("Item_Category_Image", Item_Category_Image);
     }
-  };
+
+    const response = await fetch(`${config.apiBaseUrl}/${endpoint}`, {
+      method: "POST",
+      body: formData,
+    });
+
+    if (response.ok) {
+      toast.success(
+        `Data ${mode === "create" ? "inserted" : "updated"} successfully!`,
+      );
+    } else {
+      const errorResponse = await response.json();
+      toast.error(errorResponse.message || "Failed to process data");
+    }
+  } catch (error) {
+    toast.error("Error saving data: " + error.message);
+  } finally {
+    setLoading(false);
+  }
+};
 
   return (
     <div className="container-fluid Topnav-screen">

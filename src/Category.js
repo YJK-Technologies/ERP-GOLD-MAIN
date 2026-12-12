@@ -26,7 +26,8 @@ function CategoryScreen() {
   // Search & Filter States
   const [Item_Category_Code, setItem_Category_Code] = useState("");
   const [Item_Category_Name, setItem_Category_Name] = useState("");
-  const [Item_Category_Description, setItem_Category_Description] = useState("");
+  const [Item_Category_Description, setItem_Category_Description] =
+    useState("");
   const [Region_Code, setRegion_Code] = useState("");
   const [Display_Order, setDisplay_Order] = useState("");
   const [Is_Default, setDefault] = useState("");
@@ -64,7 +65,9 @@ function CategoryScreen() {
     fetch(`${config.apiBaseUrl}/getDefault`, reqOptions)
       .then((data) => data.json())
       .then((val) => setDefaultDrop(val))
-      .catch((error) => console.error("Error fetching Default options:", error));
+      .catch((error) =>
+        console.error("Error fetching Default options:", error),
+      );
 
     fetch(`${config.apiBaseUrl}/status`, reqOptions)
       .then((data) => data.json())
@@ -74,7 +77,9 @@ function CategoryScreen() {
     fetch(`${config.apiBaseUrl}/uom`, reqOptions)
       .then((data) => data.json())
       .then((data) => {
-        const versionOptions = data.map((option) => option.attributedetails_name);
+        const versionOptions = data.map(
+          (option) => option.attributedetails_name,
+        );
         setSuomdrop(versionOptions);
       })
       .catch((error) => console.error("Error fetching Version/UOM:", error));
@@ -154,6 +159,23 @@ function CategoryScreen() {
     setStatus(selected ? selected.value : "");
   };
 
+  const getCategoryImageUrl = (imagePath) => {
+    if (!imagePath) return "";
+    if (typeof imagePath === "string" && imagePath.startsWith("data:image/")) {
+      return imagePath;
+    }
+
+    const rawStr =
+      typeof imagePath === "object" && imagePath?.data ? "" : String(imagePath);
+
+    if (!rawStr) return "";
+
+    const fileName = rawStr.replace(/\\/g, "/").split("/").pop();
+    if (!fileName) return "";
+
+    return `${config.apiBaseUrl}/categories/${encodeURIComponent(fileName)}`;
+  };
+
   const handleSearch = async (searchParams = null) => {
     setLoading(true);
     try {
@@ -163,9 +185,13 @@ function CategoryScreen() {
         body: JSON.stringify({
           company_code: sessionStorage.getItem("selectedCompanyCode"),
           location_code: sessionStorage.getItem("selectedLocationCode"),
-          Item_Category_Code: searchParams?.Item_Category_Code ?? Item_Category_Code,
-          Item_Category_Name: searchParams?.Item_Category_Name ?? Item_Category_Name,
-          Item_Category_Description: searchParams?.Item_Category_Description ?? Item_Category_Description,
+          Item_Category_Code:
+            searchParams?.Item_Category_Code ?? Item_Category_Code,
+          Item_Category_Name:
+            searchParams?.Item_Category_Name ?? Item_Category_Name,
+          Item_Category_Description:
+            searchParams?.Item_Category_Description ??
+            Item_Category_Description,
           Region_Code: searchParams?.Region_Code ?? Region_Code,
           Display_Order: searchParams?.Display_Order ?? Display_Order,
           Is_Default: searchParams?.Is_Default ?? Is_Default,
@@ -175,7 +201,18 @@ function CategoryScreen() {
 
       if (response.ok) {
         const searchData = await response.json();
-        setRowData(searchData);
+        const formattedData = searchData.map((item) => {
+          const rawImg =
+            typeof item.Item_Category_Image === "string"
+              ? item.Item_Category_Image
+              : "";
+          return {
+            ...item,
+            raw_category_image: rawImg,
+            Item_Category_Image: getCategoryImageUrl(rawImg),
+          };
+        });
+        setRowData(formattedData);
       } else if (response.status === 404) {
         toast.warning("Data not found");
         setRowData([]);
@@ -197,7 +234,7 @@ function CategoryScreen() {
   const onCellValueChanged = (params) => {
     const updatedRowData = [...rowData];
     const rowIndex = updatedRowData.findIndex(
-      (row) => row.Keyfield === params.data.Keyfield
+      (row) => row.Keyfield === params.data.Keyfield,
     );
 
     if (rowIndex !== -1) {
@@ -206,7 +243,7 @@ function CategoryScreen() {
 
       setEditedData((prev) => {
         const existingIndex = prev.findIndex(
-          (item) => item.Keyfield === params.data.Keyfield
+          (item) => item.Keyfield === params.data.Keyfield,
         );
         if (existingIndex !== -1) {
           const updatedEdited = [...prev];
@@ -221,7 +258,7 @@ function CategoryScreen() {
 
   const saveEditedData = async () => {
     const selectedRowsData = editedData.filter((row) =>
-      selectedRows.some((selectedRow) => selectedRow.Keyfield === row.Keyfield)
+      selectedRows.some((selectedRow) => selectedRow.Keyfield === row.Keyfield),
     );
 
     if (selectedRowsData.length === 0) {
@@ -238,12 +275,27 @@ function CategoryScreen() {
           const company_code = sessionStorage.getItem("selectedCompanyCode");
           const location_code = sessionStorage.getItem("selectedLocationCode");
 
-          const payloadData = selectedRowsData.map((row) => ({
-            ...row,
-            company_code,
-            modified_by,
-            location_code,
-          }));
+          const payloadData = selectedRowsData.map((row) => {
+            const src = row.raw_category_image || row.Item_Category_Image || "";
+            const fileName =
+              typeof src === "string"
+                ? decodeURIComponent(
+                    src.replace(/\\/g, "/").split("/").pop() || "",
+                  )
+                : "";
+            const localPath = fileName
+              ? `D:\\yjk_uploads\\categories\\${fileName}`
+              : "";
+
+            return {
+              ...row,
+              raw_category_image: localPath,
+              Item_Category_Image: localPath,
+              company_code,
+              modified_by,
+              location_code,
+            };
+          });
 
           const response = await fetch(
             `${config.apiBaseUrl}/Item_Category_MasterUpdateRow`,
@@ -255,7 +307,7 @@ function CategoryScreen() {
                 "Modified-By": modified_by,
               },
               body: JSON.stringify({ editedData: payloadData }),
-            }
+            },
           );
 
           if (response.status === 200) {
@@ -272,55 +324,66 @@ function CategoryScreen() {
           setLoading(false);
         }
       },
-      () => toast.info("Update cancelled.")
+      () => toast.info("Update cancelled."),
     );
   };
 
-  const deleteSelectedRows = async () => {
-    const currentSelectedRows = gridApi.getSelectedRows();
-    if (currentSelectedRows.length === 0) {
-      toast.warning("Please select at least one row to delete");
-      return;
-    }
+const deleteSelectedRows = async () => {
+  const currentSelectedRows = gridApi.getSelectedRows();
+  if (currentSelectedRows.length === 0) {
+    toast.warning("Please select at least one row to delete");
+    return;
+  }
 
-    const company_code = sessionStorage.getItem("selectedCompanyCode");
-    const modified_by = sessionStorage.getItem("selectedUserCode");
-    const keyfieldsToDelete = currentSelectedRows.map((row) => row.Keyfield);
+  const company_code = sessionStorage.getItem("selectedCompanyCode") || "";
+  const location_code = sessionStorage.getItem("selectedLocationCode") || "";
+  const modified_by = sessionStorage.getItem("selectedUserCode") || "";
+  const keyfieldsToDelete = currentSelectedRows.map((row) => row.Keyfield);
+  const categoriesPayload = currentSelectedRows.map((row) => ({
+    Keyfield: row.Keyfield,
+    Item_Category_Code: row.Item_Category_Code || "",
+    company_code: row.company_code || company_code,
+    location_code: row.location_code || location_code,
+    Item_Category_Image:
+      row.raw_category_image || row.Item_Category_Image || "",
+  }));
 
-    showConfirmationToast(
-      "Are you sure you want to Delete?",
-      async () => {
-        setLoading(true);
-        try {
-          const response = await fetch(
-            `${config.apiBaseUrl}/Item_Category_MasterDelete`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                keyfields: keyfieldsToDelete,
-                company_code,
-                modified_by,
-              }),
-            }
-          );
+  showConfirmationToast(
+    "Are you sure you want to Delete?",
+    async () => {
+      setLoading(true);
+      try {
+        const response = await fetch(
+          `${config.apiBaseUrl}/Item_Category_MasterDelete`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              keyfields: keyfieldsToDelete,
+              categories: categoriesPayload,
+              company_code,
+              location_code,
+              modified_by,
+            }),
+          },
+        );
 
-          if (response.ok) {
-            toast.success("Data Deleted successfully");
-            handleSearch();
-          } else {
-            const errorResponse = await response.json();
-            toast.warning(errorResponse.message || "Failed to delete data");
-          }
-        } catch (error) {
-          toast.error("Error Deleting: " + error.message);
-        } finally {
-          setLoading(false);
+        if (response.ok) {
+          toast.success("Data Deleted successfully");
+          handleSearch();
+        } else {
+          const errorResponse = await response.json();
+          toast.warning(errorResponse.message || "Failed to delete data");
         }
-      },
-      () => toast.info("Delete cancelled.")
-    );
-  };
+      } catch (error) {
+        toast.error("Error Deleting: " + error.message);
+      } finally {
+        setLoading(false);
+      }
+    },
+    () => toast.info("Delete cancelled."),
+  );
+};
 
   const generateReport = () => {
     const currentSelectedRows = gridApi.getSelectedRows();
@@ -332,10 +395,10 @@ function CategoryScreen() {
     const reportWindow = window.open("", "_blank");
     reportWindow.document.write("<html><head><title>Category Report</title>");
     reportWindow.document.write(
-      "<style>body{font-family:Arial;} h1{color:maroon;text-align:center;} table{width:100%;border-collapse:collapse;} th,td{border:1px solid #ddd;padding:8px;} th{background-color:maroon;color:white;} td{background-color:#fdd9b5;} tr:nth-child(even) td{background-color:#fff0e1;} @media print{.btn{display:none;}}</style></head><body>"
+      "<style>body{font-family:Arial;} h1{color:maroon;text-align:center;} table{width:100%;border-collapse:collapse;} th,td{border:1px solid #ddd;padding:8px;} th{background-color:maroon;color:white;} td{background-color:#fdd9b5;} tr:nth-child(even) td{background-color:#fff0e1;} @media print{.btn{display:none;}}</style></head><body>",
     );
     reportWindow.document.write(
-      "<h1><u>Category Information</u></h1><table><thead><tr><th>Category Code</th><th>Category Name</th><th>Country Code</th><th>Display Order</th><th>Status</th><th>Default Display</th><th>Version</th><th>Region Code</th><th>Description</th></tr></thead><tbody>"
+      "<h1><u>Category Information</u></h1><table><thead><tr><th>Category Code</th><th>Category Name</th><th>Country Code</th><th>Display Order</th><th>Status</th><th>Default Display</th><th>Version</th><th>Region Code</th><th>Description</th></tr></thead><tbody>",
     );
 
     currentSelectedRows.forEach((row) => {
@@ -353,7 +416,7 @@ function CategoryScreen() {
     });
 
     reportWindow.document.write(
-      "</tbody></table><button class='btn' style='margin:20px auto;display:block;padding:10px 20px;background:maroon;color:white;' onclick='window.print()'>Print</button></body></html>"
+      "</tbody></table><button class='btn' style='margin:20px auto;display:block;padding:10px 20px;background:maroon;color:white;' onclick='window.print()'>Print</button></body></html>",
     );
     reportWindow.document.close();
   };
@@ -412,7 +475,11 @@ function CategoryScreen() {
   const linkCellRenderer = (params) => {
     return (
       <span
-        style={{ cursor: "pointer", color: "#007bff", textDecoration: "underline" }}
+        style={{
+          cursor: "pointer",
+          color: "#007bff",
+          textDecoration: "underline",
+        }}
         onClick={() => handleNavigateWithRowData(params.data)}
         title="Click to Edit"
       >
@@ -488,7 +555,11 @@ function CategoryScreen() {
   return (
     <div className="container-fluid Topnav-screen">
       {loading && <LoadingScreen />}
-      <ToastContainer position="top-right" className="toast-design" theme="colored" />
+      <ToastContainer
+        position="top-right"
+        className="toast-design"
+        theme="colored"
+      />
       <div>
         {/* Action Header Card */}
         <div className="shadow-lg p-1 bg-body-tertiary rounded mb-2">
@@ -499,23 +570,47 @@ function CategoryScreen() {
 
             {/* Desktop Buttons */}
             <div className="d-flex justify-content-end purbut me-3">
-              {["add", "all permission"].some((p) => itemPermissions.includes(p)) && (
-                <addbutton className="purbut" onClick={handleNavigateToForm} title="Add">
+              {["add", "all permission"].some((p) =>
+                itemPermissions.includes(p),
+              ) && (
+                <addbutton
+                  className="purbut"
+                  onClick={handleNavigateToForm}
+                  title="Add"
+                >
                   <i className="fa-solid fa-user-plus"></i>
                 </addbutton>
               )}
-              {["delete", "all permission"].some((p) => itemPermissions.includes(p)) && (
-                <delbutton className="purbut" onClick={deleteSelectedRows} title="Delete">
+              {["delete", "all permission"].some((p) =>
+                itemPermissions.includes(p),
+              ) && (
+                <delbutton
+                  className="purbut"
+                  onClick={deleteSelectedRows}
+                  title="Delete"
+                >
                   <i className="fa-solid fa-user-minus"></i>
                 </delbutton>
               )}
-              {["update", "all permission"].some((p) => itemPermissions.includes(p)) && (
-                <savebutton className="purbut" onClick={saveEditedData} title="Update">
+              {["update", "all permission"].some((p) =>
+                itemPermissions.includes(p),
+              ) && (
+                <savebutton
+                  className="purbut"
+                  onClick={saveEditedData}
+                  title="Update"
+                >
                   <i className="fa-solid fa-floppy-disk"></i>
                 </savebutton>
               )}
-              {["view", "all permission"].some((p) => itemPermissions.includes(p)) && (
-                <printbutton className="purbut" onClick={generateReport} title="Report">
+              {["view", "all permission"].some((p) =>
+                itemPermissions.includes(p),
+              ) && (
+                <printbutton
+                  className="purbut"
+                  onClick={generateReport}
+                  title="Report"
+                >
                   <i className="fa-solid fa-print"></i>
                 </printbutton>
               )}
@@ -605,7 +700,9 @@ function CategoryScreen() {
             {/* Item Category Description */}
             <div className="col-md-3 form-group mb-2">
               <div className="exp-form-floating">
-                <label className="exp-form-labels">Item Category Description</label>
+                <label className="exp-form-labels">
+                  Item Category Description
+                </label>
                 <input
                   className="exp-input-field form-control"
                   type="text"
@@ -657,19 +754,21 @@ function CategoryScreen() {
             <div className="col-md-3 form-group mb-2">
               <div className="exp-form-floating">
                 <label className="exp-form-labels">Default</label>
-                  <div title="Select the Default">
-                <Select
-                  id="Is_Default"
-                  options={filteredOptionDefault}
-                  value={selectedDefault}
-                  onChange={handleChangeDefault}
-                  className="exp-input-field"
-                  classNamePrefix="react-select"
-                  isClearable
-                  placeholder=""
-                  title="Default"
-                  styles={{ menu: (provided) => ({ ...provided, zIndex: 9999 }) }}
-                />
+                <div title="Select the Default">
+                  <Select
+                    id="Is_Default"
+                    options={filteredOptionDefault}
+                    value={selectedDefault}
+                    onChange={handleChangeDefault}
+                    className="exp-input-field"
+                    classNamePrefix="react-select"
+                    isClearable
+                    placeholder=""
+                    title="Default"
+                    styles={{
+                      menu: (provided) => ({ ...provided, zIndex: 9999 }),
+                    }}
+                  />
                 </div>
               </div>
             </div>
@@ -679,18 +778,20 @@ function CategoryScreen() {
               <div className="exp-form-floating">
                 <label className="exp-form-labels">Status</label>
                 <div title="Select the Status">
-                <Select
-                  id="status"
-                  options={filteredOptionStatus}
-                  value={selectedStatus}
-                  onChange={handleChangeStatus}
-                  className="exp-input-field"
-                  classNamePrefix="react-select"
-                  isClearable
-                  placeholder=""
-                  title="Status"
-                  styles={{ menu: (provided) => ({ ...provided, zIndex: 9999 }) }}
-                />
+                  <Select
+                    id="status"
+                    options={filteredOptionStatus}
+                    value={selectedStatus}
+                    onChange={handleChangeStatus}
+                    className="exp-input-field"
+                    classNamePrefix="react-select"
+                    isClearable
+                    placeholder=""
+                    title="Status"
+                    styles={{
+                      menu: (provided) => ({ ...provided, zIndex: 9999 }),
+                    }}
+                  />
                 </div>
               </div>
             </div>
@@ -722,7 +823,10 @@ function CategoryScreen() {
           </div>
 
           {/* Data Grid */}
-          <div className="ag-theme-alpine" style={{ height: 485, width: "100%" }}>
+          <div
+            className="ag-theme-alpine"
+            style={{ height: 485, width: "100%" }}
+          >
             <AgGridReact
               rowData={rowData}
               columnDefs={columnDefs}

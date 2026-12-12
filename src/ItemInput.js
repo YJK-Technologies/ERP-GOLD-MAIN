@@ -12,7 +12,7 @@ import LoadingScreen from "./Loading";
 
 const config = require("./Apiconfig");
 
-function ItemInput({ }) {
+function ItemInput({}) {
   const [Item_code, setItem_code] = useState("");
   const inputRef = useRef(null);
   const [Item_variant, setItem_variant] = useState("");
@@ -22,7 +22,10 @@ function ItemInput({ }) {
   const [Item_SecondaryUOM, setItem_SecondaryUOM] = useState("");
   const [Item_short_name, setItem_short_name] = useState("");
   const [Item_Last_salesRate_ExTax, setItem_Last_salesRate_ExTax] = useState(0);
-  const [Item_Last_salesRate_IncludingTax, setItem_Last_salesRate_IncludingTax] = useState(0);
+  const [
+    Item_Last_salesRate_IncludingTax,
+    setItem_Last_salesRate_IncludingTax,
+  ] = useState(0);
   const [Item_std_purch_price, setItem_std_purch_price] = useState("");
   const [Item_std_sales_price, setItem_std_sales_price] = useState("");
   const [Item_stock_code, setItem_stock_code] = useState("");
@@ -140,8 +143,8 @@ function ItemInput({ }) {
     setItem_purch_tax_type("");
     setItem_purch_othertax_type("");
     setItem_variant("");
-    setItemGroupCode('');
-    setSelectedItemGroupCode('');
+    setItemGroupCode("");
+    setSelectedItemGroupCode("");
   };
 
   const arrayBufferToBase64 = (buffer) => {
@@ -162,10 +165,7 @@ function ItemInput({ }) {
     }
 
     // Physical Windows path
-    const imageName = imagePath
-      .replace(/\\/g, "/")
-      .split("/")
-      .pop();
+    const imageName = imagePath.replace(/\\/g, "/").split("/").pop();
 
     return `${config.apiBaseUrl}/itemImage/${encodeURIComponent(imageName)}`;
   };
@@ -181,7 +181,9 @@ function ItemInput({ }) {
       setItem_stock_code(selectedRow.Item_stock_code || "");
       setItem_std_sales_price(selectedRow.Item_std_sales_price || "");
       setItem_std_purch_price(selectedRow.Item_std_purch_price || "");
-      setItem_Last_salesRate_IncludingTax(selectedRow.Item_Last_salesRate_IncludingTax || 0);
+      setItem_Last_salesRate_IncludingTax(
+        selectedRow.Item_Last_salesRate_IncludingTax || 0,
+      );
       setItem_Last_salesRate_ExTax(selectedRow.Item_Last_salesRate_ExTax || 0);
       setItem_short_name(selectedRow.Item_short_name || "");
       setMRPPrice(selectedRow.MRP_Price || 0);
@@ -261,7 +263,10 @@ function ItemInput({ }) {
           setItem_image(null);
         } else if (selectedRow.item_images.data) {
           const base64Image = arrayBufferToBase64(selectedRow.item_images.data);
-          const file = base64ToFile(`data:image/jpeg;base64,${base64Image}`, "item_images.jpg");
+          const file = base64ToFile(
+            `data:image/jpeg;base64,${base64Image}`,
+            "item_images.jpg",
+          );
           setSelectedImage(`data:image/jpeg;base64,${base64Image}`);
           setItem_image(file);
         } else {
@@ -272,7 +277,6 @@ function ItemInput({ }) {
         setSelectedImage(null);
         setItem_image(null);
       }
-
     } else if (mode === "create") {
       clearInputFields();
     }
@@ -398,17 +402,17 @@ function ItemInput({ }) {
   }, []);
 
   useEffect(() => {
-    const company_code = sessionStorage.getItem('selectedCompanyCode');
+    const company_code = sessionStorage.getItem("selectedCompanyCode");
     fetch(`${config.apiBaseUrl}/CategoryFetch`, {
-      method: 'POST',
+      method: "POST",
       headers: {
-        'Content-Type': 'application/json',
+        "Content-Type": "application/json",
       },
-      body: JSON.stringify({ company_code })
+      body: JSON.stringify({ company_code, location_code: sessionStorage.getItem("selectedLocationCode")}),
     })
       .then((data) => data.json())
       .then((val) => setvariantdrop(val))
-      .catch((error) => console.error('Error fetching data:', error));
+      .catch((error) => console.error("Error fetching data:", error));
   }, []);
 
   // useEffect(() => {
@@ -427,18 +431,18 @@ function ItemInput({ }) {
   // }, []);
 
   useEffect(() => {
-    const company_code = sessionStorage.getItem('selectedCompanyCode');
+    const company_code = sessionStorage.getItem("selectedCompanyCode");
 
     fetch(`${config.apiBaseUrl}/ItemGroupCode`, {
-      method: 'POST',
+      method: "POST",
       headers: {
-        'Content-Type': 'application/json',
+        "Content-Type": "application/json",
       },
-      body: JSON.stringify({ company_code })
+      body: JSON.stringify({ company_code }),
     })
       .then((data) => data.json())
       .then((val) => setItemGroupCodeDrop(val))
-      .catch((error) => console.error('Error fetching data:', error));
+      .catch((error) => console.error("Error fetching data:", error));
   }, []);
 
   useEffect(() => {
@@ -593,9 +597,9 @@ function ItemInput({ }) {
 
   const filteredOptionOthertaxitemsales = Array.isArray(Othersaltaxdrop)
     ? Othersaltaxdrop.map((option) => ({
-      value: option.Other_Sales_tax_type,
-      label: option.Other_Sales_tax_type, // Concatenate ApprovedBy and EmployeeId with ' - '
-    }))
+        value: option.Other_Sales_tax_type,
+        label: option.Other_Sales_tax_type, // Concatenate ApprovedBy and EmployeeId with ' - '
+      }))
     : [];
 
   const filteredOptiontaxitempur = purtaxdrop.map((option) => ({
@@ -664,7 +668,7 @@ function ItemInput({ }) {
 
   const handleChangeItemGroupCode = (selectedItemGroupCode) => {
     setSelectedItemGroupCode(selectedItemGroupCode);
-    setItemGroupCode(selectedItemGroupCode ? selectedItemGroupCode.value : '');
+    setItemGroupCode(selectedItemGroupCode ? selectedItemGroupCode.value : "");
   };
 
   const handleInsert = async () => {
@@ -695,8 +699,14 @@ function ItemInput({ }) {
 
     try {
       const formData = new FormData();
-      formData.append("company_code", sessionStorage.getItem("selectedCompanyCode"));
-      formData.append("location_code", sessionStorage.getItem("selectedLocationCode"));
+      formData.append(
+        "company_code",
+        sessionStorage.getItem("selectedCompanyCode"),
+      );
+      formData.append(
+        "location_code",
+        sessionStorage.getItem("selectedLocationCode"),
+      );
       formData.append("Item_code", Item_code);
       formData.append("Item_variant", Item_variant);
       formData.append("Item_name", Item_name);
@@ -705,7 +715,10 @@ function ItemInput({ }) {
       formData.append("Item_SecondaryUOM", Item_SecondaryUOM);
       formData.append("Item_short_name", Item_short_name);
       formData.append("Item_Last_salesRate_ExTax", Item_Last_salesRate_ExTax);
-      formData.append("Item_Last_salesRate_IncludingTax", Item_Last_salesRate_IncludingTax);
+      formData.append(
+        "Item_Last_salesRate_IncludingTax",
+        Item_Last_salesRate_IncludingTax,
+      );
       formData.append("Item_std_purch_price", Item_std_purch_price);
       formData.append("Item_std_sales_price", Item_std_sales_price);
       formData.append("Item_stock_code", Item_stock_code);
@@ -797,101 +810,130 @@ function ItemInput({ }) {
   };
 
   const handleUpdate = async () => {
-  if (
-    !Item_code ||
-    !selectedvarient ||
-    !Item_name ||
-    !selectedUom ||
-    !selectedSuom ||
-    !Item_std_purch_price ||
-    !Item_std_sales_price ||
-    !selectedOtherpurtax ||
-    !selectedOthersaltax ||
-    !selectedpurtax ||
-    !selectedsaltax ||
-    !hsn ||
-    !selectedRegister ||
-    !selectedBrand ||
-    !MRPprice ||
-    !selectedStatus ||
-    !itemGroupCode
-  ) {
-    toast.warning("Error: Missing required fields.");
-    setError("true");
-    return;
-  }
- 
-  setLoading(true);
- 
-  try {
-    const userCode = sessionStorage.getItem("selectedUserCode") || "";
-    const formData = new FormData();
- 
-    formData.append("company_code", sessionStorage.getItem("selectedCompanyCode"));
-    formData.append("location_code", sessionStorage.getItem("selectedLocationCode"));
-    formData.append("Item_code", Item_code);
-    formData.append("Item_variant", selectedvarient?.value ?? selectedvarient);
-    formData.append("Item_name", Item_name);
-    formData.append("Item_wigh", Item_wigh ?? "");
-    formData.append("Item_BaseUOM", selectedUom?.value ?? selectedUom);
-    formData.append("Item_SecondaryUOM", selectedSuom?.value ?? selectedSuom);
-    formData.append("Item_short_name", Item_short_name ?? "");
-    formData.append("Item_Last_salesRate_ExTax", Item_Last_salesRate_ExTax ?? "");
-    formData.append("Item_Last_salesRate_IncludingTax", Item_Last_salesRate_IncludingTax ?? "");
-    formData.append("Item_std_purch_price", Item_std_purch_price);
-    formData.append("Item_std_sales_price", Item_std_sales_price);
-    formData.append("Item_stock_code", Item_stock_code ?? "");
-    formData.append("Item_purch_tax_type", selectedpurtax?.value ?? selectedpurtax);
-    formData.append("Item_sales_tax_type", selectedsaltax?.value ?? selectedsaltax);
-    formData.append("Item_other_purch_taxtype", selectedOtherpurtax?.value ?? selectedOtherpurtax);
-    formData.append("Item_other_sales_taxtype", selectedOthersaltax?.value ?? selectedOthersaltax);
-    formData.append("Item_stock_type", Item_stock_type ?? "");
-    formData.append("hsn", hsn);
-    formData.append("MRP_price", MRPprice);
-    formData.append("discount_Percentage", Discount ?? "");
-    formData.append("Item_Register_Brand", selectedRegister?.value ?? selectedRegister);
-    formData.append("Item_Our_Brand", selectedBrand?.value ?? selectedBrand);
-    formData.append("status", selectedStatus?.value ?? selectedStatus);
-    formData.append("item_group_code", itemGroupCode);
-    formData.append("created_by", userCode);
-    formData.append("modified_by", userCode);
- 
-    const oldImg =
+    if (
+      !Item_code ||
+      !selectedvarient ||
+      !Item_name ||
+      !selectedUom ||
+      !selectedSuom ||
+      !Item_std_purch_price ||
+      !Item_std_sales_price ||
+      !selectedOtherpurtax ||
+      !selectedOthersaltax ||
+      !selectedpurtax ||
+      !selectedsaltax ||
+      !hsn ||
+      !selectedRegister ||
+      !selectedBrand ||
+      !MRPprice ||
+      !selectedStatus ||
+      !itemGroupCode
+    ) {
+      toast.warning("Error: Missing required fields.");
+      setError("true");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const userCode = sessionStorage.getItem("selectedUserCode") || "";
+      const formData = new FormData();
+
+      formData.append(
+        "company_code",
+        sessionStorage.getItem("selectedCompanyCode") || "",
+      );
+      formData.append(
+        "location_code",
+        sessionStorage.getItem("selectedLocationCode") || "",
+      );
+      formData.append("Item_code", Item_code);
+      formData.append(
+        "Item_variant",
+        selectedvarient?.value ?? selectedvarient,
+      );
+      formData.append("Item_name", Item_name);
+      formData.append("Item_wigh", Item_wigh ?? "");
+      formData.append("Item_BaseUOM", selectedUom?.value ?? selectedUom);
+      formData.append("Item_SecondaryUOM", selectedSuom?.value ?? selectedSuom);
+      formData.append("Item_short_name", Item_short_name ?? "");
+      formData.append(
+        "Item_Last_salesRate_ExTax",
+        Item_Last_salesRate_ExTax ?? "",
+      );
+      formData.append(
+        "Item_Last_salesRate_IncludingTax",
+        Item_Last_salesRate_IncludingTax ?? "",
+      );
+      formData.append("Item_std_purch_price", Item_std_purch_price);
+      formData.append("Item_std_sales_price", Item_std_sales_price);
+      formData.append("Item_stock_code", Item_stock_code ?? "");
+      formData.append(
+        "Item_purch_tax_type",
+        selectedpurtax?.value ?? selectedpurtax,
+      );
+      formData.append(
+        "Item_sales_tax_type",
+        selectedsaltax?.value ?? selectedsaltax,
+      );
+      formData.append(
+        "Item_other_purch_taxtype",
+        selectedOtherpurtax?.value ?? selectedOtherpurtax,
+      );
+      formData.append(
+        "Item_other_sales_taxtype",
+        selectedOthersaltax?.value ?? selectedOthersaltax,
+      );
+      formData.append("Item_stock_type", Item_stock_type ?? "");
+      formData.append("hsn", hsn);
+      formData.append("MRP_price", MRPprice);
+      formData.append("discount_Percentage", Discount ?? "");
+      formData.append(
+        "Item_Register_Brand",
+        selectedRegister?.value ?? selectedRegister,
+      );
+      formData.append("Item_Our_Brand", selectedBrand?.value ?? selectedBrand);
+      formData.append("status", selectedStatus?.value ?? selectedStatus);
+      formData.append("item_group_code", itemGroupCode);
+      formData.append("created_by", userCode);
+      formData.append("modified_by", userCode);
+
+      const oldImg =
       typeof selectedImage === "string" &&
       !selectedImage.startsWith("data:image/") &&
       !selectedImage.startsWith("blob:")
         ? selectedImage
         : "";
-    formData.append("oldimageurl", oldImg);
- 
-    if (item_images) {
-      formData.append("item_images", item_images);
+
+    formData.append("old_image_url", oldImg);
+
+      const fileToUpload = item_images || img?.current?.files?.[0] || null;
+      if (fileToUpload) {
+        formData.append("item_images", fileToUpload);
+      }
+
+      const response = await fetch(`${config.apiBaseUrl}/ItemUpdate`, {
+        method: "POST",
+        body: formData,
+      });
+
+      if (response.status === 200) {
+        toast.success("Data Updated successfully!");
+        setIsUpdated(true);
+      } else if (response.status === 400) {
+        const errorResponse = await response.json();
+        toast.warning(errorResponse.message);
+      } else {
+        toast.error("Failed to Update data");
+      }
+    } catch (error) {
+      console.error("Error updating data:", error);
+      toast.error("Error updating data: " + error.message);
+    } finally {
+      setLoading(false);
     }
- 
-    const response = await fetch(`${config.apiBaseUrl}/ItemUpdate`, {
-      method: "POST",
-      body: formData,
-    });
- 
-    if (response.status === 200) {
-      console.log("Data updated successfully");
-      toast.success("Data Updated successfully!");
-      setIsUpdated(true);
-    } else if (response.status === 400) {
-      const errorResponse = await response.json();
-      console.error(errorResponse.message);
-      toast.warning(errorResponse.message);
-    } else {
-      console.error("Failed to update data");
-      toast.error("Failed to Update data");
-    }
-  } catch (error) {
-    console.error("Error updating data:", error);
-    toast.error("Error updating data: " + error.message);
-  } finally {
-    setLoading(false);
-  }
-};
+  };
 
   // Handle input field change
   const handleInputChange = (e) => {
@@ -967,7 +1009,10 @@ function ItemInput({ }) {
                   <div class="exp-form-floating">
                     <div class="d-flex justify-content-start">
                       <div>
-                        <label for="state" className={`${error && !Item_code ? 'text-danger' : ''}`}>
+                        <label
+                          for="state"
+                          className={`${error && !Item_code ? "text-danger" : ""}`}
+                        >
                           Code<span className="text-danger">*</span>
                         </label>
                       </div>
@@ -993,7 +1038,10 @@ function ItemInput({ }) {
                   <div class="exp-form-floating">
                     <div class="d-flex justify-content-start">
                       <div>
-                        <label for="state" className={`${error && !Item_variant ? 'text-danger' : ''}`}>
+                        <label
+                          for="state"
+                          className={`${error && !Item_variant ? "text-danger" : ""}`}
+                        >
                           Variant<span className="text-danger">*</span>
                         </label>
                       </div>
@@ -1020,7 +1068,10 @@ function ItemInput({ }) {
                   <div class="exp-form-floating">
                     <div class="d-flex justify-content-start">
                       <div>
-                        <label for="state" className={`${error && !Item_name ? 'text-danger' : ''}`}>
+                        <label
+                          for="state"
+                          className={`${error && !Item_name ? "text-danger" : ""}`}
+                        >
                           Name<span className="text-danger">*</span>
                         </label>
                       </div>
@@ -1066,7 +1117,10 @@ function ItemInput({ }) {
                 <div className="col-md-3 form-group mb-2">
                   <div class="exp-form-floating">
                     <div>
-                      <label for="state" className={`${error && !Item_BaseUOM ? 'text-danger' : ''}`}>
+                      <label
+                        for="state"
+                        className={`${error && !Item_BaseUOM ? "text-danger" : ""}`}
+                      >
                         Base UOM<span className="text-danger">*</span>
                       </label>
                     </div>
@@ -1093,7 +1147,10 @@ function ItemInput({ }) {
                   <div class="exp-form-floating">
                     <div class="d-flex justify-content-start">
                       <div>
-                        <label for="state" className={`${error && !Item_SecondaryUOM ? 'text-danger' : ''}`}>
+                        <label
+                          for="state"
+                          className={`${error && !Item_SecondaryUOM ? "text-danger" : ""}`}
+                        >
                           Secondary UOM<span className="text-danger">*</span>
                         </label>
                       </div>
@@ -1194,7 +1251,10 @@ function ItemInput({ }) {
                   <div class="exp-form-floating">
                     <div class="d-flex justify-content-start">
                       <div>
-                        <label for="state" className={`${error && !Item_std_purch_price ? 'text-danger' : ''}`}>
+                        <label
+                          for="state"
+                          className={`${error && !Item_std_purch_price ? "text-danger" : ""}`}
+                        >
                           Purchase Price<span className="text-danger">*</span>
                         </label>
                       </div>
@@ -1221,7 +1281,10 @@ function ItemInput({ }) {
                   <div class="exp-form-floating">
                     <div class="d-flex justify-content-start">
                       <div>
-                        <label for="state" className={`${error && !Item_std_sales_price ? 'text-danger' : ''}`}>
+                        <label
+                          for="state"
+                          className={`${error && !Item_std_sales_price ? "text-danger" : ""}`}
+                        >
                           Sales Price<span className="text-danger">*</span>
                         </label>
                       </div>
@@ -1245,7 +1308,10 @@ function ItemInput({ }) {
                   <div class="exp-form-floating">
                     <div class="d-flex justify-content-start">
                       <div>
-                        <label for="state" className={`${error && !MRPprice ? 'text-danger' : ''}`}>
+                        <label
+                          for="state"
+                          className={`${error && !MRPprice ? "text-danger" : ""}`}
+                        >
                           MRP Price<span className="text-danger">*</span>
                         </label>
                       </div>
@@ -1297,8 +1363,12 @@ function ItemInput({ }) {
                   <div class="exp-form-floating">
                     <div class="d-flex justify-content-start">
                       <div>
-                        <label for="state" className={`${error && !Item_purch_tax_type ? 'text-danger' : ''}`}>
-                          Local Purchase Tax Type<span className="text-danger">*</span>
+                        <label
+                          for="state"
+                          className={`${error && !Item_purch_tax_type ? "text-danger" : ""}`}
+                        >
+                          Local Purchase Tax Type
+                          <span className="text-danger">*</span>
                         </label>
                       </div>
                     </div>
@@ -1326,8 +1396,12 @@ function ItemInput({ }) {
                   <div class="exp-form-floating">
                     <div class="d-flex justify-content-start">
                       <div>
-                        <label for="state" className={`${error && !Item_purch_othertax_type ? 'text-danger' : ''}`}>
-                          Other Purchase Tax Type<span className="text-danger">*</span>
+                        <label
+                          for="state"
+                          className={`${error && !Item_purch_othertax_type ? "text-danger" : ""}`}
+                        >
+                          Other Purchase Tax Type
+                          <span className="text-danger">*</span>
                         </label>
                       </div>
                     </div>
@@ -1354,8 +1428,12 @@ function ItemInput({ }) {
                   <div class="exp-form-floating">
                     <div class="d-flex justify-content-start">
                       <div>
-                        <label for="state" className={`${error && !Item_sales_tax_type ? 'text-danger' : ''}`}>
-                          Local Sales Tax Type<span className="text-danger">*</span>
+                        <label
+                          for="state"
+                          className={`${error && !Item_sales_tax_type ? "text-danger" : ""}`}
+                        >
+                          Local Sales Tax Type
+                          <span className="text-danger">*</span>
                         </label>
                       </div>
                     </div>
@@ -1381,8 +1459,12 @@ function ItemInput({ }) {
                   <div class="exp-form-floating">
                     <div class="d-flex justify-content-start">
                       <div>
-                        <label for="state" className={`${error && !Item_sales_Othertax_type ? 'text-danger' : ''}`}>
-                          Other Sales Tax Type<span className="text-danger">*</span>
+                        <label
+                          for="state"
+                          className={`${error && !Item_sales_Othertax_type ? "text-danger" : ""}`}
+                        >
+                          Other Sales Tax Type
+                          <span className="text-danger">*</span>
                         </label>
                       </div>
                     </div>
@@ -1457,7 +1539,10 @@ function ItemInput({ }) {
                   <div class="exp-form-floating">
                     <div class="d-flex justify-content-start">
                       <div>
-                        <label for="state" className={`${error && !hsn ? 'text-danger' : ''}`}>
+                        <label
+                          for="state"
+                          className={`${error && !hsn ? "text-danger" : ""}`}
+                        >
                           HSN Code<span className="text-danger">*</span>
                         </label>
                       </div>
@@ -1482,7 +1567,10 @@ function ItemInput({ }) {
                   <div class="exp-form-floating">
                     <div class="d-flex justify-content-start">
                       <div>
-                        <label for="state" className={`${error && !Item_Register_Brand ? 'text-danger' : ''}`}>
+                        <label
+                          for="state"
+                          className={`${error && !Item_Register_Brand ? "text-danger" : ""}`}
+                        >
                           Register Brand<span className="text-danger">*</span>
                         </label>
                       </div>
@@ -1508,7 +1596,10 @@ function ItemInput({ }) {
                   <div class="exp-form-floating">
                     <div class="d-flex justify-content-start">
                       <div>
-                        <label for="state" className={`${error && !Item_Our_Brand ? 'text-danger' : ''}`}>
+                        <label
+                          for="state"
+                          className={`${error && !Item_Our_Brand ? "text-danger" : ""}`}
+                        >
                           Our Brand<span className="text-danger">*</span>
                         </label>
                       </div>
@@ -1533,7 +1624,10 @@ function ItemInput({ }) {
                 <div className="col-md-3 form-group mb-2">
                   <div class="exp-form-floating">
                     <div>
-                      <label for="state" className={`${error && !status ? 'text-danger' : ''}`}>
+                      <label
+                        for="state"
+                        className={`${error && !status ? "text-danger" : ""}`}
+                      >
                         Status<span className="text-danger">*</span>
                       </label>
                     </div>
@@ -1548,7 +1642,9 @@ function ItemInput({ }) {
                         placeholder=""
                         maxLength={250}
                         ref={Status}
-                        onKeyDown={(e) => handleKeyDown(e, ItemGroupCode, Status)}
+                        onKeyDown={(e) =>
+                          handleKeyDown(e, ItemGroupCode, Status)
+                        }
                       />
                     </div>
                   </div>
@@ -1556,7 +1652,10 @@ function ItemInput({ }) {
                 <div className="col-md-3 form-group mb-2">
                   <div class="exp-form-floating">
                     <div>
-                      <label for="state" className={`${error && !itemGroupCode ? 'text-danger' : ''}`}>
+                      <label
+                        for="state"
+                        className={`${error && !itemGroupCode ? "text-danger" : ""}`}
+                      >
                         Item Group Code<span className="text-danger">*</span>
                       </label>
                     </div>
