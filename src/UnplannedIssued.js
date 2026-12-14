@@ -1067,7 +1067,8 @@ const UnplannedIssued = () => {
               approvalStatus: item.ApprovalStatus,
               actionTaken: item.ActionTaken,
               notes: item.Notes,
-              serialno: item.Serial_No
+              serialno: item.Serial_No,
+              Item_BaseUOM: item.Item_BaseUOM
               
             };
           });
@@ -1238,7 +1239,7 @@ const UnplannedIssued = () => {
         const searchData = await response.json();
         const newRowData = [];
         searchData.forEach(item => {
-          const { Warehouse, Department, ItemSNo, ItemCode, ItemName, QuantityIssued, ReasonForIssuance, IssuedBy, ApprovalStatus, ActionTaken, Serial_No, Notes } = item;
+          const { Warehouse, Department, ItemSNo, ItemCode, ItemName, QuantityIssued, ReasonForIssuance, IssuedBy, ApprovalStatus, ActionTaken, Serial_No, Notes, Item_BaseUOM } = item;
           newRowData.push({
             serialNumber: ItemSNo,
             itemCode: ItemCode,
@@ -1251,7 +1252,8 @@ const UnplannedIssued = () => {
             approvalStatus: ApprovalStatus,
             actionTaken: ActionTaken,
             notes: Notes,
-            serialno: Serial_No
+            serialno: Serial_No,
+            Item_BaseUOM: Item_BaseUOM
           });
         });
         setRowData(newRowData)

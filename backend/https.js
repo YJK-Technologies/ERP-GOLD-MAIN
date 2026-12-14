@@ -23,6 +23,22 @@ app.use(express.json({ limit: '50mb' }));
 // Middleware
 app.use("/", dataRoutes);
 
+app.use("/products",
+  (req, res, next) => {
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+    next();
+  },
+  express.static("D:\\yjk_uploads\\products")
+);
+
+app.use("/categories",
+  (req, res, next) => {
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+    next();
+  },
+  express.static("D:\\yjk_uploads\\categories")
+);
+
 app.get("/", (req, res) => {
   res.send("Welcome to the home page!");
 });
