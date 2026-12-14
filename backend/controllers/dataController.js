@@ -855,7 +855,7 @@ const getCompanyno = async (req, res) => {
   try {
     await connection.connectToDatabase();
     const result = await sql.query(
-      `EXEC sp_company_info_test 'F','', ' ', '', '', '', '', '',  '', '' , '', '', '','',  '','','','','',null,NULL, ,'',NULL,NULL,NULL,NULL,NULL,NULL,NULL,null,null,null`
+      `EXEC sp_company_info_test 'F','', ' ', '', '', '', '', '',  '', '' , '', '', '','',  '','','','','',null,NULL,'',NULL,NULL,NULL,NULL,NULL,NULL,NULL,null,null,null`
     );
 
     res.json(result.recordset);
@@ -13184,7 +13184,7 @@ const addInventoryReturndetails = async (req, res) => {
       .input("ApprovalStatus", sql.VarChar, ApprovalStatus)
       .input("ActionTaken", sql.NVarChar, ActionTaken)
       .input("Notes", sql.NVarChar, Notes)
-      .input("@Item_BaseUOM", sql.NVarChar, Item_BaseUOM)
+      .input("Item_BaseUOM", sql.NVarChar, Item_BaseUOM)
       .input("created_by", sql.NVarChar, created_by)
       .input("modified_by", sql.NVarChar, modified_by)
       .input("tempstr1", sql.NVarChar, tempstr1)
