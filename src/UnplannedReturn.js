@@ -1062,7 +1062,8 @@ const UnplannedReturn = () => {
               approvalStatus: item.ApprovalStatus,
               actionTaken: item.ActionTaken,
               notes: item.Notes,
-              SerialNo: item.Serial_No
+              SerialNo: item.Serial_No,
+              Item_BaseUOM: item.Item_BaseUOM
             };
           });
 
@@ -1224,7 +1225,7 @@ const UnplannedReturn = () => {
         const searchData = await response.json();
         const newRowData = [];
         searchData.forEach(item => {
-          const { Warehouse, Supplier, ItemSNo, ItemCode, ItemName, QuantityReturned, ReasonForReturn, Condition, ProcessedBy, ApprovalStatus, ActionTaken, Serial_no, Notes } = item;
+          const { Warehouse, Supplier, ItemSNo, ItemCode, ItemName, QuantityReturned, ReasonForReturn, Condition, ProcessedBy, ApprovalStatus, ActionTaken, Serial_no, Notes, Item_BaseUOM } = item;
           newRowData.push({
             serialNumber: ItemSNo,
             itemCode: ItemCode,
@@ -1239,7 +1240,8 @@ const UnplannedReturn = () => {
             approvalStatus: ApprovalStatus,
             actionTaken: ActionTaken,
             notes: Notes,
-            SerialNo: Serial_no
+            SerialNo: Serial_no,
+            Item_BaseUOM: Item_BaseUOM
 
           });
         });
