@@ -384,10 +384,17 @@ function CustomerDetInput({ }) {
     label: option.attributedetails_name,
   }));
 
-  const filteredOptionCustomerGroupCode = customerGroupCodeDrop.map((option) => ({
-    value: option.attributedetails_name,
-    label: option.attributedetails_name,
-  }));
+  // const filteredOptionCustomerGroupCode = customerGroupCodeDrop.map((option) => ({
+  //   value: option.attributedetails_name,
+  //   label: option.attributedetails_name,
+  // }));
+
+    const filteredOptionCustomerGroupCode = Array.isArray(customerGroupCodeDrop)
+      ? customerGroupCodeDrop.map((option) => ({
+        value: option.attributedetails_name,
+        label: option.attributedetails_name,
+      }))
+      : [];
 
   const handleChangeCode = (selectedOption) => {
     setSelectedCode(selectedOption);
