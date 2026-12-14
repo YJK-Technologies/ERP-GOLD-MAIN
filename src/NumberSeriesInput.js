@@ -21,7 +21,6 @@ function NumberSeriesInput({ }) {
   const [End_No, setEnd_No] = useState(10000);
   const [comtext, secomtext] = useState("");
   const [selectedscreentype, setselectedscreentype] = useState("");
-  const [selectedRows, setSelectedRows] = useState([]);
   const [statusdrop, setStatusdrop] = useState([]);
   const [booleandrop, setBooleandrop] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -48,6 +47,11 @@ function NumberSeriesInput({ }) {
   const [billFormat, setBillFormat] = useState("");
   const bill = useRef(null);
 
+  const [codeGenerateDrop, setCodeGenerateDrop] = useState([]);
+  const [selectedCodeGenerate, setSelectedCodeGenerate] = useState("");
+  const [codeGenerate, setCodeGenerate] = useState("");
+  const CodeGenerate = useRef(null);
+
   const modified_by = sessionStorage.getItem("selectedUserCode");
 
   const location = useLocation();
@@ -68,6 +72,8 @@ function NumberSeriesInput({ }) {
     setselectedscreentype("");
     setSelectedBillFormat("");
     setBillFormat("");
+    setSelectedCodeGenerate("");
+    setCodeGenerate("");
   };
 
   useEffect(() => {
@@ -98,6 +104,11 @@ function NumberSeriesInput({ }) {
         value: selectedRow.bill_format,
       });
       setBillFormat(selectedRow.bill_format || "");
+      setSelectedCodeGenerate({
+        label: selectedRow.code_generation,
+        value: selectedRow.code_generation,
+      });
+      setCodeGenerate(selectedRow.code_generation || "");
     } else if (mode === "create") {
       clearInputFields();
     }
@@ -139,6 +150,7 @@ function NumberSeriesInput({ }) {
           Status: status,
           modified_by,
           bill_format: billFormat,
+          code_generation: codeGenerate
         }),
       });
       if (response.ok) {
@@ -221,6 +233,21 @@ function NumberSeriesInput({ }) {
       .catch((error) => console.error("Error fetching data:", error));
   }, []);
 
+  useEffect(() => {
+    const company_code = sessionStorage.getItem("selectedCompanyCode");
+
+    fetch(`${config.apiBaseUrl}/getCodeGenerate`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ company_code }),
+    })
+      .then((data) => data.json())
+      .then((val) => setCodeGenerateDrop(val))
+      .catch((error) => console.error("Error fetching data:", error));
+  }, []);
+
   const filteredOptionscreentype = screentypedrop.map((option) => ({
     value: option.attributedetails_name,
     label: option.attributedetails_name,
@@ -237,6 +264,11 @@ function NumberSeriesInput({ }) {
   }));
 
   const filteredOptionBillFormat = billFormatDrop.map((option) => ({
+    value: option.attributedetails_name,
+    label: option.attributedetails_name,
+  }));
+
+  const filteredOptionCodeGenerate = codeGenerateDrop.map((option) => ({
     value: option.attributedetails_name,
     label: option.attributedetails_name,
   }));
@@ -284,6 +316,11 @@ function NumberSeriesInput({ }) {
     setBillFormat(selectedBillFormat ? selectedBillFormat.value : "");
   };
 
+  const handleChangeCodeGenerate = (selectedCodeGenerate) => {
+    setSelectedCodeGenerate(selectedCodeGenerate);
+    setCodeGenerate(selectedCodeGenerate ? selectedCodeGenerate.value : "");
+  };
+
   const handleInsert = async () => {
     if (
       !Screen_Type ||
@@ -320,6 +357,7 @@ function NumberSeriesInput({ }) {
           number_prefix,
           Status: status,
           bill_format: billFormat,
+          code_generation: codeGenerate,
           created_by: sessionStorage.getItem("selectedUserCode"),
         }),
       });
@@ -693,6 +731,33 @@ function NumberSeriesInput({ }) {
                         required
                         title="Please select a Bill Format"
                         ref={bill}
+                        onKeyDown={(e) => handleKeyDown(e, CodeGenerate, bill)}
+                      />
+                      {/* {error && !billFormat && (<div className="text-danger">Bill Format should not be blank</div>)} */}
+                    </div>
+                  </div>
+                </div>
+                <div className="col-md-3 form-group">
+                  <div class="exp-form-floating">
+                    <div class="d-flex justify-content-start">
+                      <div>
+                        <label for="state">
+                          Code Generate
+                        </label>
+                      </div>
+                    </div>
+                    <div title="Select the Bill Format">
+                      <Select
+                        id="numpref"
+                        value={selectedCodeGenerate}
+                        onChange={handleChangeCodeGenerate}
+                        options={filteredOptionCodeGenerate}
+                        className="exp-input-field"
+                        classNamePrefix="react-select"
+                        placeholder=""
+                        required
+                        title="Please select a Bill Format"
+                        ref={CodeGenerate}
                         onKeyDown={(e) => {
                           if (e.key === "Enter") {
                             if (mode === "create") {
