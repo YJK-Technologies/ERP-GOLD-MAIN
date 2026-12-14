@@ -855,7 +855,7 @@ const getCompanyno = async (req, res) => {
   try {
     await connection.connectToDatabase();
     const result = await sql.query(
-      `EXEC sp_company_info_test 'F','', ' ', '', '', '', '', '',  '', '' , '', '', '','',  '','','','','',null,NULL, ,'',NULL,NULL,NULL,NULL,NULL,NULL,NULL,null,null,null`
+      `EXEC sp_company_info_test 'F','', '', '', '', '', '', '',  '', '' , '', '', '','',  '','','','','',null,NULL ,'',NULL,NULL,NULL,NULL,NULL,NULL,NULL,null,null,null`
     );
 
     res.json(result.recordset);
