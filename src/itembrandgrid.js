@@ -973,7 +973,7 @@ function ItemBrandGrid() {
     }
 
     const company_code = sessionStorage.getItem("selectedCompanyCode");
-    const location_code = sessionStorage.getItem("selectedCompanyCode");
+    const location_code = sessionStorage.getItem("selectedLocationCode");
     const modified_by = sessionStorage.getItem("selectedUserCode");
     const Item_codesToDelete = selectedRows.map((row) => row.Item_code);
     const itemsPayload = selectedRows.map((row) => ({
