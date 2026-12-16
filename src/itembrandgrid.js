@@ -352,6 +352,17 @@ function ItemBrandGrid() {
       },
     },
     {
+      headerName: "Item Category",
+      field: "item_category",
+      editable: true,
+      cellStyle: { textAlign: "center" },
+      // minWidth: 150,
+      // maxWidth: 150,
+      cellEditorParams: {
+        maxLength: 255,
+      },
+    },
+    {
       headerName: "Barcode",
       field: "Barcode_Data",
       cellRenderer: (params) => {
