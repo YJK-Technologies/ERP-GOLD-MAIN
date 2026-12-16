@@ -973,6 +973,7 @@ function ItemBrandGrid() {
     }
 
     const company_code = sessionStorage.getItem("selectedCompanyCode");
+    const location_code = sessionStorage.getItem("selectedCompanyCode");
     const modified_by = sessionStorage.getItem("selectedUserCode");
     const Item_codesToDelete = selectedRows.map((row) => row.Item_code);
     const itemsPayload = selectedRows.map((row) => ({
@@ -992,6 +993,7 @@ function ItemBrandGrid() {
               headers: {
                 "Content-Type": "application/json",
                 company_code: company_code,
+                location_code: location_code,
                 "Modified-By": modified_by,
               },
               body: JSON.stringify({
@@ -999,6 +1001,7 @@ function ItemBrandGrid() {
                 items: itemsPayload,
               }),
               company_code: company_code,
+              location_code: location_code,
               modified_by: modified_by,
             },
           );
