@@ -497,7 +497,7 @@ router.post("/CompanyMappingUpdate", dataController.CompanyMappingUpdate)
 router.post("/RoleMappingUpdate", dataController.RoleMappingUpdate)
 router.post("/AttributeUpdate", dataController.AttributeUpdate)
 router.post("/NumberSeriesUpdate", dataController.NumberSeriesUpdate)
-router.post("/ItemUpdate",upload.single('item_images'),dataController.ItemUpdate)
+router.post("/ItemUpdate",upload.single('item_images'), dataController.ItemUpdate)
 router.post("/TaxUpdate", dataController.TaxUpdate)
 router.post("/WarehouseUpdates", dataController.WarehouseUpdate)
 router.post("/VendorUpdate", dataController.VendorUpdate)
@@ -1135,6 +1135,7 @@ router.post("/CategoryFetch", dataController.CategoryFetch);
 router.post("/Item_Category_MasterUpdateRow", dataController.Item_Category_MasterUpdateRow);
 router.post("/getCategoryData", dataController.getCategoryData);
 router.post("/getDefault", dataController.getDefault);
+router.post("/getCodeGenerate", dataController.getCodeGenerate);
 
 
 

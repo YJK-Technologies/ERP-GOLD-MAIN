@@ -212,6 +212,7 @@ export default function InvIssuedPopup({ open, handleClose, InvIssuedData }) {
       ActionTaken: row.ActionTaken,
       Notes: row.Notes,
       Serial_No: row.Serial_No,
+      Reference_no: row.Reference_no,
     }));
 
     InvIssuedData(selectedData);
@@ -241,6 +242,7 @@ export default function InvIssuedPopup({ open, handleClose, InvIssuedData }) {
       ActionTaken: row.ActionTaken,
       Notes: row.Notes,
       Serial_No: row.Serial_No,
+      Reference_no: row.Reference_no,
     }];
 
     InvIssuedData(selectedData);

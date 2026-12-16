@@ -316,6 +316,7 @@ const UnplannedReceipt = () => {
                 ...row,
                 itemCode: matchedItem.Item_code,
                 itemName: matchedItem.Item_name,
+                Item_BaseUOM: matchedItem.Item_BaseUOM,
                 unitWeight: matchedItem.Item_wigh,
                 purchaseAmt: matchedItem.Item_std_purch_price,
                 taxType: matchedItem.Item_purch_tax_type,
@@ -683,6 +684,13 @@ const UnplannedReceipt = () => {
         );
       },
     },
+        {
+      headerName: 'Item_BaseUOM',
+      field: 'Item_BaseUOM',
+      editable: !showExcelButton,
+      filter: true,
+      sortable: false
+    },
     {
       headerName: 'Warehouse',
       field: 'warehouse',
@@ -858,6 +866,7 @@ const UnplannedReceipt = () => {
         console.log("if", existingItemWithSameCode);
         existingItemWithSameCode.itemCode = item.itemCode;
         existingItemWithSameCode.itemName = item.itemName;
+        existingItemWithSameCode.Item_BaseUOM = item.Item_BaseUOM;
         existingItemWithSameCode.unitWeight = item.unitWeight;
         existingItemWithSameCode.purchaseAmt = item.purchaseAmt;
         existingItemWithSameCode.taxType = item.taxType;
@@ -873,6 +882,7 @@ const UnplannedReceipt = () => {
           serialNumber: highestSerialNumber,
           itemCode: item.itemCode,
           itemName: item.itemName,
+          Item_BaseUOM: item.Item_BaseUOM,
           unitWeight: item.unitWeight,
           purchaseAmt: item.purchaseAmt,
           taxType: item.taxType,
@@ -1029,6 +1039,7 @@ const UnplannedReceipt = () => {
           ItemSNo: row.serialNumber,
           ItemCode: row.itemCode,
           ItemName: row.itemName,
+          Item_BaseUOM: row.Item_BaseUOM,
           Serial_No: row.serialno,
           QuantityReceived: Number(row.quantityReceived),
           Condition: row.condition,
@@ -1208,7 +1219,8 @@ const UnplannedReceipt = () => {
               receivedBy: item.ReceivedBy,
               approvalStatus: item.ApprovalStatus,
               notes: item.Notes,
-              serialno: item.Serial_No
+              serialno: item.Serial_No,
+              Item_BaseUOM: item.Item_BaseUOM
             };
           });
 
@@ -1370,14 +1382,14 @@ const UnplannedReceipt = () => {
         headers: {
           "Content-Type": "application/json"
         },
-        body: JSON.stringify({ transaction_no: ReceiptID })
+        body: JSON.stringify({ transaction_no: ReceiptID, company_code: sessionStorage.getItem("selectedCompanyCode") })
       });
 
       if (response.ok) {
         const searchData = await response.json();
         const newRowData = [];
         searchData.forEach(item => {
-          const { ItemSNo, ItemCode, ItemName, Warehouse, Supplier, PurchaseOrderID, QuantityReceived, Condition, ReceivedBy, ApprovalStatus, Serial_No, Notes } = item;
+          const { ItemSNo, ItemCode, ItemName, Warehouse, Supplier, PurchaseOrderID, QuantityReceived, Condition, ReceivedBy, ApprovalStatus, Serial_No, Notes, Item_BaseUOM } = item;
           newRowData.push({
             serialNumber: ItemSNo,
             itemCode: ItemCode,
@@ -1390,7 +1402,8 @@ const UnplannedReceipt = () => {
             receivedBy: ReceivedBy,
             approvalStatus: ApprovalStatus,
             notes: Notes,
-            serialno: Serial_No
+            serialno: Serial_No,
+            Item_BaseUOM: Item_BaseUOM
           });
         });
         setRowData(newRowData)

@@ -299,6 +299,7 @@ export default function InventoryReturnItemPopup({ open, handleClose, handleItem
     const selectedData = selectedRows.map(row => ({
       itemCode: row.Item_code,
       itemName: row.Item_name,
+      Item_BaseUOM: row.Item_BaseUOM,
       unitWeight: row.Item_wigh,
       purchaseAmt: row.Item_std_purch_price,
       taxType: row.Item_purch_tax_type,
@@ -325,6 +326,7 @@ export default function InventoryReturnItemPopup({ open, handleClose, handleItem
     const selectedData = [{
       itemCode: row.Item_code,
       itemName: row.Item_name,
+      Item_BaseUOM: row.Item_BaseUOM,
       unitWeight: row.Item_wigh,
       purchaseAmt: row.Item_std_purch_price,
       taxType: row.Item_purch_tax_type,

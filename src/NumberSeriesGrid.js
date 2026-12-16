@@ -30,6 +30,7 @@ function NumberSeriesGrid() {
   const [booleangriddrop, setBooleangriddrop] = useState([]);
   const [loading, setLoading] = useState(false);
   const [billFormatDropGrid, setBillFormatDropGrid] = useState([]);
+  const [codeGenerateDropGrid, setCodeGenerateDropGrid] = useState([]);
   const [createdBy, setCreatedBy] = useState("");
   const [modifiedBy, setModifiedBy] = useState("");
   const [createdDate, setCreatedDate] = useState("");
@@ -132,6 +133,26 @@ function NumberSeriesGrid() {
           (option) => option.attributedetails_name,
         );
         setBillFormatDropGrid(billFormatOption);
+      })
+      .catch((error) => console.error("Error fetching data:", error));
+  }, []);
+
+  useEffect(() => {
+    const company_code = sessionStorage.getItem("selectedCompanyCode");
+
+    fetch(`${config.apiBaseUrl}/getCodeGenerate`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ company_code }),
+    })
+      .then((response) => response.json())
+      .then((data) => {
+        const billFormatOption = data.map(
+          (option) => option.attributedetails_name,
+        );
+        setCodeGenerateDropGrid(billFormatOption);
       })
       .catch((error) => console.error("Error fetching data:", error));
   }, []);
@@ -280,6 +301,16 @@ function NumberSeriesGrid() {
         values: statusgriddrop,
       },
     },
+    {
+      headerName: "Code Generate",
+      field: "code_generation",
+      editable: true,
+      cellStyle: { textAlign: "left" },
+      cellEditor: "agSelectCellEditor",
+      cellEditorParams: {
+        values: codeGenerateDropGrid,
+      },
+    },
   ];
 
   const defaultColDef = {
@@ -307,27 +338,17 @@ function NumberSeriesGrid() {
 
     const reportData = selectedRows.map((row) => {
       return {
-        /* Date: moment(row.expenses_date).format("YYYY-MM-DD"),
-        Type: row.expenses_type,
-        Expenditure: row.expenses_amount,
-        "Spent By": row.expenses_spentby,
-        Remarks: row.remarks,*/
         "Screen Type": row.Screen_Type,
         "Start Year": row.Start_Year,
         "End Year": row.End_Year,
         "Start No": row.Start_No,
         "Running No": row.Running_No,
         "End No": row.End_No,
-        //"Founded Date": row.FoundedDate,
-        //"Website URL": row.WebsiteURL,
-        //"Company Logo": row.Company_logo,
-        //"Contact Number": row.contact_no,
-        //  "CEO Name": row.CEOName,
-        // "Annual Report URL": row.AnnualReportURL,
-        // "created by": row.created_by,
-        // "created date": row.created_date,
-        // "modfied by": row.modfied_by,
-        // "modfied date": row.modfied_date,
+        "Text": row.comtext,
+        "Number Prefix": row.number_prefix,
+        "Bill Format": row.bill_format,
+        "Status": row.Status,
+        "Code Generate": row.code_generation,
       };
     });
 

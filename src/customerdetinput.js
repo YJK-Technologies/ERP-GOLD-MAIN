@@ -1085,7 +1085,8 @@ function CustomerDetInput({ }) {
                 <div className="col-md-3 form-group mb-2 ">
                   <div class="exp-form-floating">
                     <label for="cusweek" class="exp-form-labels">
-                      Office Type
+                      {/* Office Type */}
+                      Address Type
                     </label>
                     <div title="Select the Office Type">
                       <Select
