@@ -92,6 +92,7 @@ function ItemInput({}) {
   const MrpPrice = useRef(null);
   const discount = useRef(null);
   const ItemGroupCode = useRef(null);
+  const CategoryCode = useRef(null);
   const [hasValueChanged, setHasValueChanged] = useState(false);
   const [barcodeValue, setBarcodeValue] = useState("");
   const [barcode, setBarcode] = useState("");
@@ -103,6 +104,10 @@ function ItemInput({}) {
   const [itemGroupCode, setItemGroupCode] = useState("");
   const [selectedItemGroupCode, setSelectedItemGroupCode] = useState("");
   const [itemGroupCodeDrop, setItemGroupCodeDrop] = useState([]);
+
+  const [categoryCode, setCategoryCode] = useState("");
+  const [selectedCategoryCode, setSelectedCategoryCode] = useState("");
+  const [categoryCodeDrop, setCategoryCodeDrop] = useState([]);
 
   const location = useLocation();
   const { mode, selectedRow } = location.state || {};
@@ -145,6 +150,8 @@ function ItemInput({}) {
     setItem_variant("");
     setItemGroupCode("");
     setSelectedItemGroupCode("");
+    setCategoryCode("");
+    setSelectedCategoryCode("");
   };
 
   const arrayBufferToBase64 = (buffer) => {
@@ -199,6 +206,7 @@ function ItemInput({}) {
       setItem_purch_othertax_type(selectedRow.Item_other_purch_taxtype || "");
       setItem_variant(selectedRow.Item_variant || "");
       setItemGroupCode(selectedRow.item_group_code || "");
+      setCategoryCode(selectedRow.item_category || "");
       setSelectedUom({
         label: selectedRow.Item_BaseUOM,
         value: selectedRow.Item_BaseUOM,
@@ -242,6 +250,10 @@ function ItemInput({}) {
       setSelectedItemGroupCode({
         label: selectedRow.item_group_code,
         value: selectedRow.item_group_code,
+      });
+      setSelectedCategoryCode({
+        label: selectedRow.item_category,
+        value: selectedRow.item_category,
       });
 
       // if (selectedRow.item_images && selectedRow.item_images.data) {
@@ -411,24 +423,24 @@ function ItemInput({}) {
       body: JSON.stringify({ company_code, location_code: sessionStorage.getItem("selectedLocationCode")}),
     })
       .then((data) => data.json())
-      .then((val) => setvariantdrop(val))
+      .then((val) => setCategoryCodeDrop(val))
       .catch((error) => console.error("Error fetching data:", error));
   }, []);
 
-  // useEffect(() => {
-  //   const company_code = sessionStorage.getItem("selectedCompanyCode");
+  useEffect(() => {
+    const company_code = sessionStorage.getItem("selectedCompanyCode");
 
-  //   fetch(`${config.apiBaseUrl}/variant`, {
-  //     method: "POST",
-  //     headers: {
-  //       "Content-Type": "application/json",
-  //     },
-  //     body: JSON.stringify({ company_code }),
-  //   })
-  //     .then((data) => data.json())
-  //     .then((val) => setvariantdrop(val))
-  //     .catch((error) => console.error("Error fetching data:", error));
-  // }, []);
+    fetch(`${config.apiBaseUrl}/variant`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ company_code }),
+    })
+      .then((data) => data.json())
+      .then((val) => setvariantdrop(val))
+      .catch((error) => console.error("Error fetching data:", error));
+  }, []);
 
   useEffect(() => {
     const company_code = sessionStorage.getItem("selectedCompanyCode");
@@ -581,11 +593,13 @@ function ItemInput({}) {
     value: option.attributedetails_name,
     label: option.attributedetails_name,
   }));
-  // const filteredOptionVariant = variantdrop.map((option) => ({
-  //   value: option.attributedetails_name,
-  //   label: option.attributedetails_name,
-  // }));
+
   const filteredOptionVariant = variantdrop.map((option) => ({
+    value: option.attributedetails_name,
+    label: option.attributedetails_name,
+  }));
+
+  const filteredOptionCategory = categoryCodeDrop.map((option) => ({
     value: option.Item_Category_Code,
     label: `${option.Item_Category_Code} - ${option.Item_Category_Name}`,
   }));
@@ -671,6 +685,11 @@ function ItemInput({}) {
     setItemGroupCode(selectedItemGroupCode ? selectedItemGroupCode.value : "");
   };
 
+  const handleChangeCategoryCode = (selectedCategoryCode) => {
+    setSelectedCategoryCode(selectedCategoryCode);
+    setCategoryCode(selectedCategoryCode ? selectedCategoryCode.value : "");
+  };
+
   const handleInsert = async () => {
     if (
       !Item_code ||
@@ -688,8 +707,7 @@ function ItemInput({}) {
       !Item_Register_Brand ||
       !Item_Our_Brand ||
       !MRPprice ||
-      !status ||
-      !itemGroupCode
+      !status 
     ) {
       toast.warning("Error: Missing required fields.");
       setError("true");
@@ -699,26 +717,18 @@ function ItemInput({}) {
 
     try {
       const formData = new FormData();
-      formData.append(
-        "company_code",
-        sessionStorage.getItem("selectedCompanyCode"),
-      );
-      formData.append(
-        "location_code",
-        sessionStorage.getItem("selectedLocationCode"),
-      );
+      formData.append("company_code", sessionStorage.getItem("selectedCompanyCode"));
+      formData.append("location_code", sessionStorage.getItem("selectedLocationCode"));
       formData.append("Item_code", Item_code);
       formData.append("Item_variant", Item_variant);
+      formData.append("item_category", categoryCode);
       formData.append("Item_name", Item_name);
       formData.append("Item_wigh", Item_wigh);
       formData.append("Item_BaseUOM", Item_BaseUOM);
       formData.append("Item_SecondaryUOM", Item_SecondaryUOM);
       formData.append("Item_short_name", Item_short_name);
       formData.append("Item_Last_salesRate_ExTax", Item_Last_salesRate_ExTax);
-      formData.append(
-        "Item_Last_salesRate_IncludingTax",
-        Item_Last_salesRate_IncludingTax,
-      );
+      formData.append("Item_Last_salesRate_IncludingTax", Item_Last_salesRate_IncludingTax);
       formData.append("Item_std_purch_price", Item_std_purch_price);
       formData.append("Item_std_sales_price", Item_std_sales_price);
       formData.append("Item_stock_code", Item_stock_code);
@@ -826,8 +836,7 @@ function ItemInput({}) {
       !selectedRegister ||
       !selectedBrand ||
       !MRPprice ||
-      !selectedStatus ||
-      !itemGroupCode
+      !selectedStatus 
     ) {
       toast.warning("Error: Missing required fields.");
       setError("true");
@@ -840,62 +849,33 @@ function ItemInput({}) {
       const userCode = sessionStorage.getItem("selectedUserCode") || "";
       const formData = new FormData();
 
-      formData.append(
-        "company_code",
-        sessionStorage.getItem("selectedCompanyCode") || "",
-      );
-      formData.append(
-        "location_code",
-        sessionStorage.getItem("selectedLocationCode") || "",
-      );
+      formData.append("company_code", sessionStorage.getItem("selectedCompanyCode") || "");
+      formData.append("location_code", sessionStorage.getItem("selectedLocationCode") || "");
       formData.append("Item_code", Item_code);
-      formData.append(
-        "Item_variant",
-        selectedvarient?.value ?? selectedvarient,
-      );
+      formData.append("Item_variant", selectedvarient?.value ?? selectedvarient);
       formData.append("Item_name", Item_name);
       formData.append("Item_wigh", Item_wigh ?? "");
       formData.append("Item_BaseUOM", selectedUom?.value ?? selectedUom);
       formData.append("Item_SecondaryUOM", selectedSuom?.value ?? selectedSuom);
       formData.append("Item_short_name", Item_short_name ?? "");
-      formData.append(
-        "Item_Last_salesRate_ExTax",
-        Item_Last_salesRate_ExTax ?? "",
-      );
-      formData.append(
-        "Item_Last_salesRate_IncludingTax",
-        Item_Last_salesRate_IncludingTax ?? "",
-      );
+      formData.append("Item_Last_salesRate_ExTax", Item_Last_salesRate_ExTax ?? "");
+      formData.append("Item_Last_salesRate_IncludingTax", Item_Last_salesRate_IncludingTax ?? "");
       formData.append("Item_std_purch_price", Item_std_purch_price);
       formData.append("Item_std_sales_price", Item_std_sales_price);
       formData.append("Item_stock_code", Item_stock_code ?? "");
-      formData.append(
-        "Item_purch_tax_type",
-        selectedpurtax?.value ?? selectedpurtax,
-      );
-      formData.append(
-        "Item_sales_tax_type",
-        selectedsaltax?.value ?? selectedsaltax,
-      );
-      formData.append(
-        "Item_other_purch_taxtype",
-        selectedOtherpurtax?.value ?? selectedOtherpurtax,
-      );
-      formData.append(
-        "Item_other_sales_taxtype",
-        selectedOthersaltax?.value ?? selectedOthersaltax,
-      );
+      formData.append("Item_purch_tax_type", selectedpurtax?.value ?? selectedpurtax);
+      formData.append("Item_sales_tax_type",selectedsaltax?.value ?? selectedsaltax);
+      formData.append("Item_other_purch_taxtype", selectedOtherpurtax?.value ?? selectedOtherpurtax);
+      formData.append("Item_other_sales_taxtype", selectedOthersaltax?.value ?? selectedOthersaltax);
       formData.append("Item_stock_type", Item_stock_type ?? "");
       formData.append("hsn", hsn);
       formData.append("MRP_price", MRPprice);
       formData.append("discount_Percentage", Discount ?? "");
-      formData.append(
-        "Item_Register_Brand",
-        selectedRegister?.value ?? selectedRegister,
-      );
+      formData.append("Item_Register_Brand", selectedRegister?.value ?? selectedRegister);
       formData.append("Item_Our_Brand", selectedBrand?.value ?? selectedBrand);
       formData.append("status", selectedStatus?.value ?? selectedStatus);
       formData.append("item_group_code", itemGroupCode);
+      formData.append("item_category", categoryCode);
       formData.append("created_by", userCode);
       formData.append("modified_by", userCode);
 
@@ -1088,8 +1068,34 @@ function ItemInput({}) {
                       maxLength={255}
                       defaultValue={0}
                       ref={nam}
-                      onKeyDown={(e) => handleKeyDown(e, weigh, nam)}
+                      onKeyDown={(e) => handleKeyDown(e, CategoryCode, nam)}
                     />
+                  </div>
+                </div>
+
+                <div className="col-md-3 form-group mb-2">
+                  <div class="exp-form-floating">
+                    <div class="d-flex justify-content-start">
+                      <div>
+                        <label for="state">
+                          Item Category
+                        </label>
+                      </div>
+                    </div>
+                    <div title="Select the Variant">
+                      <Select
+                        id="SUOM"
+                        value={selectedCategoryCode}
+                        onChange={handleChangeCategoryCode}
+                        options={filteredOptionCategory}
+                        className="exp-input-field"
+                        classNamePrefix="react-select"
+                        placeholder=""
+                        maxLength={18}
+                        ref={CategoryCode}
+                        onKeyDown={(e) => handleKeyDown(e, weigh, CategoryCode)}
+                      />
+                    </div>
                   </div>
                 </div>
 
@@ -1652,11 +1658,8 @@ function ItemInput({}) {
                 <div className="col-md-3 form-group mb-2">
                   <div class="exp-form-floating">
                     <div>
-                      <label
-                        for="state"
-                        className={`${error && !itemGroupCode ? "text-danger" : ""}`}
-                      >
-                        Item Group Code<span className="text-danger">*</span>
+                      <label for="state">
+                        Item Group Code
                       </label>
                     </div>
                     <div title="Select the Status ">

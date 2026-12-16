@@ -458,8 +458,7 @@ function CustomerDetInput({ }) {
       !customer_email_id ||
       !customer_credit_limit ||
       !customer_country ||
-      !customer_state ||
-      !customerGroupCode
+      !customer_state 
     ) {
       setError(" ");
       toast.warning("Error: Missing required fields");
@@ -535,8 +534,7 @@ function CustomerDetInput({ }) {
       !customer_email_id ||
       !customer_credit_limit ||
       !customer_country ||
-      !customer_state ||
-      !customerGroupCode
+      !customer_state
     ) {
       setError(" ");
       toast.warning("Error: Missing required fields");
@@ -1143,8 +1141,8 @@ function CustomerDetInput({ }) {
                 </div>
                 <div className="col-md-3 form-group mb-2 ">
                   <div class="exp-form-floating">
-                    <label for="cusweek" className={`${error && !customerGroupCode ? 'text-danger' : ''}`}>
-                      Customer Group Code<span className="text-danger">*</span>
+                    <label for="cusweek">
+                      Customer Group Code
                     </label>
                     <div title="Select the  Default Customer">
                       <Select
