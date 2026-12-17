@@ -392,8 +392,7 @@ function Input({}) {
       !email_id ||
       !status ||
       !contact_no ||
-      !location_no ||
-      !company_description
+      !location_no 
     ) {
       setError(" ");
       toast.warning("Error: Missing required fields");
@@ -515,8 +514,7 @@ function Input({}) {
       !email_id ||
       !status ||
       !contact_no ||
-      !location_no ||
-      !company_description
+      !location_no
     ) {
       setError(" ");
       toast.warning("Error: Missing required fields");
