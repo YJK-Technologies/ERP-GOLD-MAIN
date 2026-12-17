@@ -748,12 +748,28 @@ const getInthdrcode = async (req, res) => {
     res.status(500).json({ message: err.message || 'Internal Server Error' });
   }
 };
+// const gethdrcode = async (req, res) => {
+//   try {
+//     await connection.connectToDatabase();
+//     const result = await sql.query(
+//       "EXEC sp_attribute_Info 'TS','','','', '','','',0,'','',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL"
+//     );
+
+//     res.json(result.recordset);
+//   } catch (err) {
+//     console.error("Error", err);
+//     res.status(500).json({ message: err.message || 'Internal Server Error' });
+//   }
+// };
+
 const gethdrcode = async (req, res) => {
+  const { company_code } = req.body;
   try {
-    await connection.connectToDatabase();
-    const result = await sql.query(
-      "EXEC sp_attribute_Info 'TS','','','', '','','',0,'','',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL"
-    );
+    const pool = await connection.connectToDatabase();
+    const result = await pool
+      .request()
+      .input("company_code", sql.NVarChar, company_code)
+      .query("EXEC sp_attribute_Info 'TS',@company_code,'','','','', '' , 0,'','', NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL");
 
     res.json(result.recordset);
   } catch (err) {

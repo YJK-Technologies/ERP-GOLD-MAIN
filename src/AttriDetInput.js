@@ -11,7 +11,7 @@ import LoadingScreen from "./Loading";
 
 const config = require("./Apiconfig");
 
-function AttriDetInput({}) {
+function AttriDetInput({ }) {
   const [open2, setOpen2] = React.useState(false);
   const [attributeheader_code, setAttributeheader_Code] = useState("");
   const [attributedetails_code, setAttributedetails_code] = useState("");
@@ -69,10 +69,24 @@ function AttriDetInput({}) {
     }
   }, [mode, selectedRow, isUpdated]);
 
+  // useEffect(() => {
+  //   fetch(`${config.apiBaseUrl}/hdrcode`)
+  //     .then((data) => data.json())
+  //     .then((val) => setCodedrop(val));
+  // }, []);
+
   useEffect(() => {
-    fetch(`${config.apiBaseUrl}/hdrcode`)
+    const company_code = sessionStorage.getItem('selectedCompanyCode');
+    fetch(`${config.apiBaseUrl}/hdrcode`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ company_code })
+    })
       .then((data) => data.json())
-      .then((val) => setCodedrop(val));
+      .then((val) => setCodedrop(val))
+      .catch((error) => console.error('Error fetching data:', error));
   }, []);
 
   const filteredOptionHeader = statusdrop.map((option) => ({
@@ -109,7 +123,7 @@ function AttriDetInput({}) {
           attributedetails_code,
           attributedetails_name,
           descriptions,
-          order_no : orderNo,
+          order_no: orderNo,
           created_by: sessionStorage.getItem("selectedUserCode"),
         }),
       });
@@ -197,7 +211,7 @@ function AttriDetInput({}) {
           descriptions,
           created_by,
           modified_by,
-          order_no : orderNo,
+          order_no: orderNo,
         }),
       });
       if (response.ok) {
