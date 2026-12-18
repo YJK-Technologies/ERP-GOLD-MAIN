@@ -12,7 +12,7 @@ import LoadingScreen from "./Loading";
 
 const config = require("./Apiconfig");
 
-function ItemInput({}) {
+function ItemInput({ }) {
   const [Item_code, setItem_code] = useState("");
   const inputRef = useRef(null);
   const [Item_variant, setItem_variant] = useState("");
@@ -100,6 +100,7 @@ function ItemInput({}) {
   const [Discount, setDiscount] = useState(0);
 
   const [isUpdated, setIsUpdated] = useState(false);
+  const [isAutoCode, setIsAutoCode] = useState(false);
 
   const [itemGroupCode, setItemGroupCode] = useState("");
   const [selectedItemGroupCode, setSelectedItemGroupCode] = useState("");
@@ -153,6 +154,45 @@ function ItemInput({}) {
     setCategoryCode("");
     setSelectedCategoryCode("");
   };
+
+  
+  // Code generation mode fetch (only for create/non-update mode)
+  useEffect(() => {
+    if (mode === "update") {
+      setIsAutoCode(false);
+      return;
+    }
+
+    const company_code = sessionStorage.getItem("selectedCompanyCode");
+    if (!company_code) return;
+
+    fetch(`${config.apiBaseUrl}/getCodeGeneration`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        company_code,
+        Screen_Type: "Item Brand", // Unga DB-la irukkura exact Screen_Type podunga
+      }),
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          const isAuto = data[0]?.code_generation === "Auto";
+          setIsAutoCode(isAuto);
+          if (isAuto) {
+            setItem_code("");
+          }
+        } else {
+          setIsAutoCode(false);
+        }
+      })
+      .catch((err) => {
+        console.error("Error fetching code generation:", err);
+        setIsAutoCode(false);
+      });
+  }, [mode]);
 
   const arrayBufferToBase64 = (buffer) => {
     let binary = "";
@@ -420,7 +460,7 @@ function ItemInput({}) {
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ company_code, location_code: sessionStorage.getItem("selectedLocationCode")}),
+      body: JSON.stringify({ company_code, location_code: sessionStorage.getItem("selectedLocationCode") }),
     })
       .then((data) => data.json())
       .then((val) => setCategoryCodeDrop(val))
@@ -611,9 +651,9 @@ function ItemInput({}) {
 
   const filteredOptionOthertaxitemsales = Array.isArray(Othersaltaxdrop)
     ? Othersaltaxdrop.map((option) => ({
-        value: option.Other_Sales_tax_type,
-        label: option.Other_Sales_tax_type, // Concatenate ApprovedBy and EmployeeId with ' - '
-      }))
+      value: option.Other_Sales_tax_type,
+      label: option.Other_Sales_tax_type, // Concatenate ApprovedBy and EmployeeId with ' - '
+    }))
     : [];
 
   const filteredOptiontaxitempur = purtaxdrop.map((option) => ({
@@ -692,7 +732,7 @@ function ItemInput({}) {
 
   const handleInsert = async () => {
     if (
-      !Item_code ||
+      (!isAutoCode && !Item_code) ||
       !Item_variant ||
       !Item_name ||
       !Item_BaseUOM ||
@@ -707,7 +747,7 @@ function ItemInput({}) {
       !Item_Register_Brand ||
       !Item_Our_Brand ||
       !MRPprice ||
-      !status 
+      !status
     ) {
       toast.warning("Error: Missing required fields.");
       setError("true");
@@ -836,7 +876,7 @@ function ItemInput({}) {
       !selectedRegister ||
       !selectedBrand ||
       !MRPprice ||
-      !selectedStatus 
+      !selectedStatus
     ) {
       toast.warning("Error: Missing required fields.");
       setError("true");
@@ -864,7 +904,7 @@ function ItemInput({}) {
       formData.append("Item_std_sales_price", Item_std_sales_price);
       formData.append("Item_stock_code", Item_stock_code ?? "");
       formData.append("Item_purch_tax_type", selectedpurtax?.value ?? selectedpurtax);
-      formData.append("Item_sales_tax_type",selectedsaltax?.value ?? selectedsaltax);
+      formData.append("Item_sales_tax_type", selectedsaltax?.value ?? selectedsaltax);
       formData.append("Item_other_purch_taxtype", selectedOtherpurtax?.value ?? selectedOtherpurtax);
       formData.append("Item_other_sales_taxtype", selectedOthersaltax?.value ?? selectedOthersaltax);
       formData.append("Item_stock_type", Item_stock_type ?? "");
@@ -880,13 +920,13 @@ function ItemInput({}) {
       formData.append("modified_by", userCode);
 
       const oldImg =
-      typeof selectedImage === "string" &&
-      !selectedImage.startsWith("data:image/") &&
-      !selectedImage.startsWith("blob:")
-        ? selectedImage
-        : "";
+        typeof selectedImage === "string" &&
+          !selectedImage.startsWith("data:image/") &&
+          !selectedImage.startsWith("blob:")
+          ? selectedImage
+          : "";
 
-    formData.append("old_image_url", oldImg);
+      formData.append("old_image_url", oldImg);
 
       const fileToUpload = item_images || img?.current?.files?.[0] || null;
       if (fileToUpload) {
@@ -991,9 +1031,16 @@ function ItemInput({}) {
                       <div>
                         <label
                           for="state"
-                          className={`${error && !Item_code ? "text-danger" : ""}`}
+                          className={`${
+                            error && !(mode !== "update" && isAutoCode) && !Item_code
+                              ? "text-danger"
+                              : ""
+                          }`}
                         >
-                          Code<span className="text-danger">*</span>
+                          Code
+                          {!(mode !== "update" && isAutoCode) && (
+                            <span className="text-danger">*</span>
+                          )}
                         </label>
                       </div>
                     </div>
@@ -1001,14 +1048,21 @@ function ItemInput({}) {
                       id="Icode"
                       class="exp-input-field form-control"
                       type="text"
-                      placeholder=""
-                      required
-                      title="Please enter the code"
+                      placeholder={
+                        mode !== "update" && isAutoCode ? "Auto Generated" : ""
+                      }
+                      required={!(mode !== "update" && isAutoCode)}
+                      title={
+                        mode !== "update" && isAutoCode
+                          ? "Item code will be auto generated"
+                          : "Please enter the code"
+                      }
                       value={Item_code}
                       onChange={(e) => setItem_code(e.target.value)}
                       maxLength={18}
                       ref={inputRef}
                       readOnly={mode === "update"}
+                      disabled={mode !== "update" && isAutoCode}
                       onKeyDown={(e) => handleKeyDown(e, variant, code)}
                     />
                   </div>

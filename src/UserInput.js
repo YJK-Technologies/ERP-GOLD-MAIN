@@ -13,7 +13,7 @@ import DefaultProductImage from "./DefaultIMG/User.png";
 
 const config = require("./Apiconfig");
 
-function UserInput({}) {
+function UserInput({ }) {
   const [user_code, setUser_code] = useState("");
   const [user_name, setUser_name] = useState("");
   const [first_name, setFirst_name] = useState("");
@@ -69,12 +69,13 @@ function UserInput({}) {
   const selectedRow = locationState.selectedRow || null;
   const userCode = location.state?.user_code;
   const company_code = sessionStorage.getItem("selectedCompanyCode");
+  const [isAutoCode, setIsAutoCode] = useState(false);
 
   const filteredOptionRole = Array.isArray(roleDrop)
     ? roleDrop.map((option) => ({
-        value: option.role_id,
-        label: `${option.role_id} - ${option.role_name}`,
-      }))
+      value: option.role_id,
+      label: `${option.role_id} - ${option.role_name}`,
+    }))
     : [];
 
   useEffect(() => {
@@ -82,6 +83,44 @@ function UserInput({}) {
       clearInputFields();
     }
   }, []);
+
+  // Code generation mode fetch (only for non-update mode)
+  useEffect(() => {
+    if (mode === "update") {
+      setIsAutoCode(false);
+      return;
+    }
+
+    const activeCompanyCode = sessionStorage.getItem("selectedCompanyCode");
+    if (!activeCompanyCode) return;
+
+    fetch(`${config.apiBaseUrl}/getCodeGeneration`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        company_code: activeCompanyCode,
+        Screen_Type: "User Code", // Unga DB-la irukkura exact Screen_Type podunga
+      }),
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          const isAuto = data[0]?.code_generation === "Auto";
+          setIsAutoCode(isAuto);
+          if (isAuto) {
+            setUser_code("");
+          }
+        } else {
+          setIsAutoCode(false);
+        }
+      })
+      .catch((err) => {
+        console.error("Error fetching code generation:", err);
+        setIsAutoCode(false);
+      });
+  }, [mode]);
 
   useEffect(() => {
     if (mode === "update" && userCode) {
@@ -362,30 +401,30 @@ function UserInput({}) {
 
   const filteredOptionStatus = Array.isArray(statusdrop)
     ? statusdrop.map((option) => ({
-        value: option.attributedetails_name,
-        label: option.attributedetails_name,
-      }))
+      value: option.attributedetails_name,
+      label: option.attributedetails_name,
+    }))
     : [];
 
   const filteredOptionUserCode = Array.isArray(UserCodeNameDrop)
     ? UserCodeNameDrop.map((option) => ({
-        value: option.EmployeeId,
-        label: `${option.EmployeeId} - ${option.Name}`,
-      }))
+      value: option.EmployeeId,
+      label: `${option.EmployeeId} - ${option.Name}`,
+    }))
     : [];
 
   const filteredOptionLog = Array.isArray(Loginoroutdrop)
     ? Loginoroutdrop.map((option) => ({
-        value: option.attributedetails_name,
-        label: option.attributedetails_name,
-      }))
+      value: option.attributedetails_name,
+      label: option.attributedetails_name,
+    }))
     : [];
 
   const filteredOptionGender = Array.isArray(Genderdrop)
     ? Genderdrop.map((option) => ({
-        value: option.attributedetails_name,
-        label: option.attributedetails_name,
-      }))
+      value: option.attributedetails_name,
+      label: option.attributedetails_name,
+    }))
     : [];
 
   const handleChangeStatus = (selectedStatus) => {
@@ -416,7 +455,7 @@ function UserInput({}) {
 
   const handleInsert = async () => {
     if (
-      !user_code ||
+      (!isAutoCode && !user_code) ||
       !user_name ||
       !first_name ||
       !last_name ||
@@ -649,9 +688,16 @@ function UserInput({}) {
                           <label
                             for="state"
                             class="exp-form-labels"
-                            className={`${error && !user_code ? "text-danger" : ""}`}
+                            className={`${
+                              error && !(mode !== "update" && isAutoCode) && !user_code
+                                ? "text-danger"
+                                : ""
+                            }`}
                           >
-                            User Code<span className="text-danger">*</span>
+                            User Code
+                            {!(mode !== "update" && isAutoCode) && (
+                              <span className="text-danger">*</span>
+                            )}
                           </label>
                         </div>
                       </div>
@@ -659,21 +705,25 @@ function UserInput({}) {
                         id="ucode"
                         class="exp-input-field form-control"
                         type="text"
-                        placeholder=""
-                        required
-                        title="Please enter the user code"
+                        placeholder={
+                          mode !== "update" && isAutoCode ? "Auto Generated" : ""
+                        }
+                        required={!(mode !== "update" && isAutoCode)}
+                        title={
+                          mode !== "update" && isAutoCode
+                            ? "User code will be auto generated"
+                            : "Please enter the user code"
+                        }
                         value={user_code}
                         onChange={(e) => setUser_code(e.target.value)}
                         maxLength={18}
                         ref={usercode}
+                        disabled={mode !== "update" && isAutoCode}
                         onKeyDown={(e) => {
-                          // Allow Ctrl/Cmd shortcuts
                           if (e.ctrlKey || e.metaKey) {
                             return;
                           }
-                          // Allow letters, numbers, and space
                           if (!/[a-zA-Z0-9 ]/.test(e.key)) {
-                            // Allow control/navigation keys
                             const allowedKeys = [
                               "Backspace",
                               "Delete",
@@ -693,7 +743,6 @@ function UserInput({}) {
                         }}
                         readOnly={mode === "update"}
                       />
-                      {/* {error && !user_code && <div className="text-danger">User Code should not be blank</div>} */}
                     </div>
                   </div>
                   <div className="col-md-3 form-group  mb-2">
@@ -859,9 +908,8 @@ function UserInput({}) {
                     <div class="exp-form-floating">
                       <label
                         for="state"
-                        className={`exp-form-labels ${
-                          error && !user_password ? "text-danger" : ""
-                        }`}
+                        className={`exp-form-labels ${error && !user_password ? "text-danger" : ""
+                          }`}
                       >
                         Password<span className="text-danger">*</span>
                       </label>
