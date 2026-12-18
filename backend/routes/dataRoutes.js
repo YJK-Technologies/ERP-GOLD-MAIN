@@ -1136,6 +1136,7 @@ router.post("/Item_Category_MasterUpdateRow", dataController.Item_Category_Maste
 router.post("/getCategoryData", dataController.getCategoryData);
 router.post("/getDefault", dataController.getDefault);
 router.post("/getCodeGenerate", dataController.getCodeGenerate);
+router.post("/getCodeGeneration", dataController.getCodeGeneration);
 
 
 
