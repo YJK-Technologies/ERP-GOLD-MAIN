@@ -431,8 +431,7 @@ function VenDetInput({ }) {
       !vendor_email_id ||
       !vendor_credit_limit ||
       !vendor_country_code ||
-      !vendor_state_code ||
-      !vendorGroupCode
+      !vendor_state_code 
     ) {
       setError(" ");
       return;
@@ -1107,8 +1106,8 @@ function VenDetInput({ }) {
                 </div>
                 <div className="col-md-3 form-group mb-2">
                   <div class="exp-form-floating">
-                    <label for="ventrans" className={`${error && !vendorGroupCode ? 'text-danger' : ''}`}>
-                      Customer Group Code<span className="text-danger">*</span>
+                    <label for="ventrans">
+                      Customer Group Code
                     </label>
                     <div title="Select the Office Type ">
                       <Select

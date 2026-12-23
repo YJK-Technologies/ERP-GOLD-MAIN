@@ -47,7 +47,7 @@ router.get("/attributedetData",dataController.getAllattributedetData)
 router.post("/addattridetData",dataController.addattridetData)
 router.post("/updattridetData",dataController.updattridetData)
 router.post("/delattridetData",dataController.deleteAttriDetailData)
-router.get("/hdrcode", dataController.gethdrcode)
+router.post("/hdrcode", dataController.gethdrcode)
 router.post("/taxtype", dataController.gettaxtype)
 router.get("/IntermediaryheaderData", dataController.getAllIntermediaryheaderData)
 router.post("/AddIntermediaryheaderData", dataController.addIntermediaryHdrData)
@@ -1136,6 +1136,7 @@ router.post("/Item_Category_MasterUpdateRow", dataController.Item_Category_Maste
 router.post("/getCategoryData", dataController.getCategoryData);
 router.post("/getDefault", dataController.getDefault);
 router.post("/getCodeGenerate", dataController.getCodeGenerate);
+router.post("/getCodeGeneration", dataController.getCodeGeneration);
 
 
 

@@ -42,6 +42,7 @@ function AddCategoryScreen() {
 
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [isAutoCode, setIsAutoCode] = useState(false);
 
   // Refs for Enter-Key Navigation Flow
   const RefCode = useRef(null);
@@ -66,6 +67,41 @@ function AddCategoryScreen() {
       .then((val) => setStatusdrop(val))
       .catch((error) => console.error("Error fetching status:", error));
   }, [company_code]);
+
+  // Code generation mode fetch (create mode only)
+  useEffect(() => {
+    if (mode !== "create" || !company_code) {
+      setIsAutoCode(false);
+      return;
+    }
+
+    fetch(`${config.apiBaseUrl}/getCodeGeneration`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        company_code,
+        Screen_Type: "Category", // Unga DB-la irukkura exact Screen_Type podunga
+      }),
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          const isAuto = data[0]?.code_generation === "Auto";
+          setIsAutoCode(isAuto);
+          if (isAuto) {
+            setItem_Category_Code("");
+          }
+        } else {
+          setIsAutoCode(false);
+        }
+      })
+      .catch((err) => {
+        console.error("Error fetching code generation:", err);
+        setIsAutoCode(false);
+      });
+  }, [mode, company_code]);
 
   // Filtered Options mapping (without "All" option to prevent invalid DB inserts)
   const filteredOptionStatus = statusdrop.map((option) => ({
@@ -122,91 +158,91 @@ function AddCategoryScreen() {
   };
 
   const getCategoryImageUrl = (imagePath) => {
-  if (!imagePath) return "";
-  if (typeof imagePath === "string" && imagePath.startsWith("data:image/")) {
-    return imagePath;
-  }
-
-  const rawStr =
-    typeof imagePath === "object" && imagePath?.data
-      ? ""
-      : String(imagePath);
-
-  if (!rawStr) return "";
-
-  const fileName = rawStr.replace(/\\/g, "/").split("/").pop();
-  if (!fileName) return "";
-
-  return `${config.apiBaseUrl}/categories/${encodeURIComponent(fileName)}`;
-};
-
-const fetchCategoryData = async () => {
-  setLoading(true);
-  try {
-    const response = await fetch(`${config.apiBaseUrl}/getCategoryData`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        Keyfield: routeKeyfield,
-        company_code,
-        location_code: sessionStorage.getItem("selectedLocationCode"),
-      }),
-    });
-
-    const data = await response.json();
-
-    if (response.ok && data.length > 0) {
-      const category = data[0];
-
-      setItem_Category_Code(category.Item_Category_Code || "");
-      setItem_Category_Name(category.Item_Category_Name || "");
-      setItem_Category_Description(category.Item_Category_Description || "");
-      setRecord_Version(category.Record_Version || 0);
-      setDisplay_Order(category.Display_Order || 0);
-      setKeyfield(category.Keyfield || "");
-      setRegion_Code(category.Region_Code || "");
-      setCountry_Code(category.Country_Code || "");
-
-      const isDefaultBit =
-        category.Is_Default === true ||
-        category.Is_Default === 1 ||
-        category.Is_Default === "1";
-      setIs_Default(isDefaultBit);
-
-      const isActiveBit =
-        category.Is_Active === true ||
-        category.Is_Active === 1 ||
-        category.Is_Active === "1" ||
-        category.Is_Active === "Active";
-
-      const targetStatusValue = isActiveBit ? "Active" : "Close";
-      const statusOption = filteredOptionStatus.find(
-        (opt) => opt.value === targetStatusValue,
-      ) || { value: targetStatusValue, label: targetStatusValue };
-
-      setSelectedStatus(statusOption);
-      setStatus(statusOption.value);
-
-      if (typeof category.Item_Category_Image === "string" && category.Item_Category_Image) {
-        setSelectedImage(getCategoryImageUrl(category.Item_Category_Image));
-        setItem_Category_Image(null);
-      } else if (category.Item_Category_Image?.data) {
-        const base64Image = arrayBufferToBase64(category.Item_Category_Image.data);
-        const dataUrl = `data:image/jpeg;base64,${base64Image}`;
-        setSelectedImage(dataUrl);
-        setItem_Category_Image(null);
-      } else {
-        setSelectedImage(null);
-        setItem_Category_Image(null);
-      }
+    if (!imagePath) return "";
+    if (typeof imagePath === "string" && imagePath.startsWith("data:image/")) {
+      return imagePath;
     }
-  } catch (err) {
-    console.error(err);
-    toast.error("Failed to fetch category details");
-  } finally {
-    setLoading(false);
-  }
-};
+
+    const rawStr =
+      typeof imagePath === "object" && imagePath?.data
+        ? ""
+        : String(imagePath);
+
+    if (!rawStr) return "";
+
+    const fileName = rawStr.replace(/\\/g, "/").split("/").pop();
+    if (!fileName) return "";
+
+    return `${config.apiBaseUrl}/categories/${encodeURIComponent(fileName)}`;
+  };
+
+  const fetchCategoryData = async () => {
+    setLoading(true);
+    try {
+      const response = await fetch(`${config.apiBaseUrl}/getCategoryData`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          Keyfield: routeKeyfield,
+          company_code,
+          location_code: sessionStorage.getItem("selectedLocationCode"),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok && data.length > 0) {
+        const category = data[0];
+
+        setItem_Category_Code(category.Item_Category_Code || "");
+        setItem_Category_Name(category.Item_Category_Name || "");
+        setItem_Category_Description(category.Item_Category_Description || "");
+        setRecord_Version(category.Record_Version || 0);
+        setDisplay_Order(category.Display_Order || 0);
+        setKeyfield(category.Keyfield || "");
+        setRegion_Code(category.Region_Code || "");
+        setCountry_Code(category.Country_Code || "");
+
+        const isDefaultBit =
+          category.Is_Default === true ||
+          category.Is_Default === 1 ||
+          category.Is_Default === "1";
+        setIs_Default(isDefaultBit);
+
+        const isActiveBit =
+          category.Is_Active === true ||
+          category.Is_Active === 1 ||
+          category.Is_Active === "1" ||
+          category.Is_Active === "Active";
+
+        const targetStatusValue = isActiveBit ? "Active" : "Close";
+        const statusOption = filteredOptionStatus.find(
+          (opt) => opt.value === targetStatusValue,
+        ) || { value: targetStatusValue, label: targetStatusValue };
+
+        setSelectedStatus(statusOption);
+        setStatus(statusOption.value);
+
+        if (typeof category.Item_Category_Image === "string" && category.Item_Category_Image) {
+          setSelectedImage(getCategoryImageUrl(category.Item_Category_Image));
+          setItem_Category_Image(null);
+        } else if (category.Item_Category_Image?.data) {
+          const base64Image = arrayBufferToBase64(category.Item_Category_Image.data);
+          const dataUrl = `data:image/jpeg;base64,${base64Image}`;
+          setSelectedImage(dataUrl);
+          setItem_Category_Image(null);
+        } else {
+          setSelectedImage(null);
+          setItem_Category_Image(null);
+        }
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error("Failed to fetch category details");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleChangeStatus = (selected) => {
     setSelectedStatus(selected);
@@ -248,91 +284,92 @@ const fetchCategoryData = async () => {
     });
   };
 
-const handleSave = async () => {
-  if (!Item_Category_Code || !Item_Category_Name || !status) {
-    setError(true);
-    toast.warning("Error: Missing required fields (Code, Name, Status)");
-    return;
-  }
-
-  setError(false);
-  setLoading(true);
-  const endpoint =
-    mode === "create"
-      ? "Item_Category_MasterInsert"
-      : "Item_Category_MasterUpdate";
-
-  try {
-    const formData = new FormData();
-    formData.append(
-      "company_code",
-      sessionStorage.getItem("selectedCompanyCode") || "",
-    );
-    formData.append(
-      "location_code",
-      sessionStorage.getItem("selectedLocationCode") || "",
-    );
-    formData.append("Item_Category_Code", Item_Category_Code);
-    formData.append("Item_Category_Name", Item_Category_Name);
-    formData.append(
-      "Item_Category_Description",
-      Item_Category_Description || "",
-    );
-    formData.append("Region_Code", Region_Code || "");
-    formData.append("Country_Code", Country_Code || "");
-    formData.append("Display_Order", Display_Order ?? 0);
-    formData.append("Record_Version", Record_Version ?? 0);
-    formData.append("Is_Active", status === "Active" ? 1 : 0);
-    formData.append("Is_Default", Is_Default ? 1 : 0);
-
-    if (mode === "create") {
-      formData.append(
-        "created_by",
-        sessionStorage.getItem("selectedUserCode") || "",
-      );
-    } else {
-      formData.append("Keyfield", keyfield);
-      formData.append(
-        "created_by",
-        sessionStorage.getItem("selectedUserCode") || "",
-      );
-      formData.append(
-        "modified_by",
-        sessionStorage.getItem("selectedUserCode") || "",
-      );
-
-      const oldImg =
-        typeof selectedImage === "string" &&
-        !selectedImage.startsWith("data:image/") &&
-        !selectedImage.startsWith("blob:")
-          ? selectedImage
-          : "";
-      formData.append("old_image_url", oldImg);
+  const handleSave = async () => {
+    const isCodeMissing = !(mode === "create" && isAutoCode) && !Item_Category_Code;
+    if (isCodeMissing || !Item_Category_Name || !status) {
+      setError(true);
+      toast.warning("Error: Missing required fields (Code, Name, Status)");
+      return;
     }
 
-    if (Item_Category_Image) {
-      formData.append("Item_Category_Image", Item_Category_Image);
-    }
+    setError(false);
+    setLoading(true);
+    const endpoint =
+      mode === "create"
+        ? "Item_Category_MasterInsert"
+        : "Item_Category_MasterUpdate";
 
-    const response = await fetch(`${config.apiBaseUrl}/${endpoint}`, {
-      method: "POST",
-      body: formData,
-    });
-
-    if (response.ok) {
-      toast.success(
-        `Data ${mode === "create" ? "inserted" : "updated"} successfully!`,
+    try {
+      const formData = new FormData();
+      formData.append(
+        "company_code",
+        sessionStorage.getItem("selectedCompanyCode") || "",
       );
-    } else {
-      const errorResponse = await response.json();
-      toast.error(errorResponse.message || "Failed to process data");
+      formData.append(
+        "location_code",
+        sessionStorage.getItem("selectedLocationCode") || "",
+      );
+      formData.append("Item_Category_Code", Item_Category_Code);
+      formData.append("Item_Category_Name", Item_Category_Name);
+      formData.append(
+        "Item_Category_Description",
+        Item_Category_Description || "",
+      );
+      formData.append("Region_Code", Region_Code || "");
+      formData.append("Country_Code", Country_Code || "");
+      formData.append("Display_Order", Display_Order ?? 0);
+      formData.append("Record_Version", Record_Version ?? 0);
+      formData.append("Is_Active", status === "Active" ? 1 : 0);
+      formData.append("Is_Default", Is_Default ? 1 : 0);
+
+      if (mode === "create") {
+        formData.append(
+          "created_by",
+          sessionStorage.getItem("selectedUserCode") || "",
+        );
+      } else {
+        formData.append("Keyfield", keyfield);
+        formData.append(
+          "created_by",
+          sessionStorage.getItem("selectedUserCode") || "",
+        );
+        formData.append(
+          "modified_by",
+          sessionStorage.getItem("selectedUserCode") || "",
+        );
+
+        const oldImg =
+          typeof selectedImage === "string" &&
+            !selectedImage.startsWith("data:image/") &&
+            !selectedImage.startsWith("blob:")
+            ? selectedImage
+            : "";
+        formData.append("old_image_url", oldImg);
+      }
+
+      if (Item_Category_Image) {
+        formData.append("Item_Category_Image", Item_Category_Image);
+      }
+
+      const response = await fetch(`${config.apiBaseUrl}/${endpoint}`, {
+        method: "POST",
+        body: formData,
+      });
+
+      if (response.ok) {
+        toast.success(
+          `Data ${mode === "create" ? "inserted" : "updated"} successfully!`,
+        );
+      } else {
+        const errorResponse = await response.json();
+        toast.error(errorResponse.message || "Failed to process data");
+      }
+    } catch (error) {
+      toast.error("Error saving data: " + error.message);
+    } finally {
+      setLoading(false);
     }
-  } catch (error) {
-    toast.error("Error saving data: " + error.message);
-  } finally {
-    setLoading(false);
-  }
-};
+  };
 
   return (
     <div className="container-fluid Topnav-screen">
@@ -369,22 +406,32 @@ const handleSave = async () => {
                     <div>
                       <label
                         className={`exp-form-labels ${
-                          error && !Item_Category_Code ? "text-danger" : ""
+                          error && !(mode === "create" && isAutoCode) && !Item_Category_Code
+                            ? "text-danger"
+                            : ""
                         }`}
                       >
-                        Category Code<span className="text-danger">*</span>
+                        Category Code
+                        {!(mode === "create" && isAutoCode) && (
+                          <span className="text-danger">*</span>
+                        )}
                       </label>
                     </div>
                   </div>
                   <input
                     className="exp-input-field form-control"
                     type="text"
-                    placeholder=""
-                    required
-                    title="Category Code"
+                    placeholder={mode === "create" && isAutoCode ? "Auto Generated" : ""}
+                    required={!(mode === "create" && isAutoCode)}
+                    title={
+                      mode === "create" && isAutoCode
+                        ? "Category code will be auto generated"
+                        : "Category Code"
+                    }
                     value={Item_Category_Code}
                     onChange={(e) => setItem_Category_Code(e.target.value)}
                     readOnly={mode === "update"}
+                    disabled={mode === "create" && isAutoCode}
                     maxLength={40}
                     ref={RefCode}
                     onKeyDown={(e) => handleKeyDown(e, RefName, Item_Category_Code)}
@@ -398,9 +445,8 @@ const handleSave = async () => {
                   <div className="d-flex justify-content-start">
                     <div>
                       <label
-                        className={`exp-form-labels ${
-                          error && !Item_Category_Name ? "text-danger" : ""
-                        }`}
+                        className={`exp-form-labels ${error && !Item_Category_Name ? "text-danger" : ""
+                          }`}
                       >
                         Category Name<span className="text-danger">*</span>
                       </label>
@@ -471,9 +517,8 @@ const handleSave = async () => {
                   <div className="d-flex justify-content-start">
                     <div>
                       <label
-                        className={`exp-form-labels ${
-                          error && !status ? "text-danger" : ""
-                        }`}
+                        className={`exp-form-labels ${error && !status ? "text-danger" : ""
+                          }`}
                       >
                         Status<span className="text-danger">*</span>
                       </label>
