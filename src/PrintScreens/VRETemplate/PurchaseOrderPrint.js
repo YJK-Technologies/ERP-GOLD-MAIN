@@ -186,7 +186,7 @@ const PurchaseOrderPrint = () => {
                             </div>
                             <div className="p-2 border-bottom border-dark" style={{ minHeight: "48px" }}>
                                 <div className="fw-bold">Quote Date:</div>
-                                <div>{formatDate(headerData[0].delivery_date) || "01/01/1900"}</div>
+                                <div>{formatDate(headerData[0].delivery_date)}</div>
                             </div>
                             <div className="p-2" style={{ minHeight: "48px" }}>
                                 <div className="fw-bold">Delivery Terms:</div>
