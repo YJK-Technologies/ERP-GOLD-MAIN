@@ -43,6 +43,8 @@ const TaxInvoiceanalysis = () => {
   const [end_Date, setEnd_Date] = useState('');
   const companyName = sessionStorage.getItem('selectedCompanyName');
   const [loading, setLoading] = useState(false);
+const [defaultPrintTemplate, setDefaultPrintTemplate] = useState("TaxInvoiceTemplate1");
+const [defaultPrintCopies, setDefaultPrintCopies] = useState(1);
 
   const handleChangePeriod = (selectedPeriod) => {
     setSelectedPeriod(selectedPeriod);
@@ -93,6 +95,38 @@ const TaxInvoiceanalysis = () => {
       })
       .catch((error) => console.error("Error fetching invoice types:", error));
   }, []);
+
+  useEffect(() => {
+    if (!invoicetype) return;
+
+    fetch(`${config.apiBaseUrl}/getDefaultoptions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        company_code: sessionStorage.getItem("selectedCompanyCode"),
+        Screen_Type: invoicetype.replace(/\s/g, ""),
+      }),
+    })
+      .then((response) => response.json())
+      .then((data) => {
+        if (!data || data.length === 0) return;
+
+        const { Print_templates, Print_copies } = data[0];
+
+        if (Print_templates) {
+          setDefaultPrintTemplate(Print_templates);
+        } else {
+          setDefaultPrintTemplate("TaxInvoiceTemplate1");
+        }
+
+        if (Print_copies) {
+          setDefaultPrintCopies(parseInt(Print_copies, 10) || 1);
+        } else {
+          setDefaultPrintCopies(1);
+        }
+      })
+      .catch((error) => console.error("Error fetching default print options:", error));
+  }, [invoicetype]);
 
   const handleCustomDateChange = (e) => {
     const { name, value } = e.target;
@@ -428,22 +462,159 @@ const handleTransactionClick = (transactionNo) => {
     }
   };
 
-  const openPrintWindow = (url, headerKey, detailKey, taxKey) => {
+  const PrintHsnTaxData = async (transactionNo) => {
+    try {
+      const response = await fetch(`${config.apiBaseUrl}/invoiceHsnTax`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          company_code: sessionStorage.getItem("selectedCompanyCode"),
+          transaction_no: transactionNo,
+        }),
+      });
+
+      if (response.ok) {
+        const searchData = await response.json();
+        return searchData;
+      } else if (response.status === 404) {
+        console.log("HSN Tax Data not found");
+      } else {
+        console.log("Bad request for HSN Tax Data");
+      }
+    } catch (error) {
+      console.error("Error fetching HSN Tax data:", error);
+    }
+  };
+
+  // const openPrintWindow = (url, headerKey, detailKey, taxKey) => {
+  //   const openWindow = (targetUrl) => {
+  //     const printWindow = window.open(targetUrl, '_blank');
+  //     if (printWindow) {
+  //       printWindow.addEventListener("beforeunload", () => {
+  //         sessionStorage.removeItem(headerKey);
+  //         sessionStorage.removeItem(detailKey);
+  //         sessionStorage.removeItem(taxKey);
+  //         console.log("Session storage cleared after print window closed.");
+  //       });
+  //     }
+  //   };
+
+  //   if (url === '/TaxInvoicePrint') {
+  //     for (let i = 1; i <= 3; i++) {
+  //       openWindow(`${url}?page=${i}`);
+  //     }
+  //   } else {
+  //     openWindow(url);
+  //   }
+  // };
+
+  // const handlePrint = async () => {
+  //   const selectedRows = gridApi.getSelectedRows();
+  //   if (selectedRows.length === 0) {
+  //     toast.warning("Please select at least one row to generate a report");
+  //     return;
+  //   }
+
+  //   const transactionNo = selectedRows[0].bill_no;
+  //   setLoading(true);
+
+  //   if (invoicetype === "Tax Invoice") {
+  //     setLoading(true);
+  //     try {
+  //       const headerData = await PrintHeaderData(transactionNo);
+  //       const detailData = await PrintDetailData(transactionNo);
+  //       const taxData = await PrintSumTax(transactionNo);
+
+  //       if (headerData && detailData && taxData) {
+  //         console.log("All API calls completed successfully");
+  //         let url, headerKey, detailKey, taxKey;
+  //         headerKey = 'TaxInvoiceheaderData';
+  //         detailKey = 'TaxInvoicedetailData';
+  //         taxKey = 'TaxInvoicetaxData';
+  //         url = '/TaxInvoicePrint';
+
+  //         sessionStorage.setItem(headerKey, LZString.compress(JSON.stringify(headerData)));
+  //         sessionStorage.setItem(detailKey, LZString.compress(JSON.stringify(detailData)));
+  //         sessionStorage.setItem(taxKey, LZString.compress(JSON.stringify(taxData)));
+  //         openPrintWindow(url, headerKey, detailKey, taxKey);
+  //       } else {
+  //         console.log("Failed to fetch some data");
+  //         toast.error("Transaction Number Does Not Exits");
+  //       }
+  //     } catch (error) {
+  //       console.error("Error executing API calls:", error);
+  //     } finally {
+  //       setLoading(false);
+  //     }
+  //   }
+  //   else if (invoicetype === "Performa Invoice") {
+  //     setLoading(true);
+  //     try {
+  //       const headerData = await PrintHeaderData(transactionNo);
+  //       const detailData = await PrintDetailData(transactionNo);
+  //       const taxData = await PrintSumTax(transactionNo);
+
+  //       if (headerData && detailData && taxData) {
+  //         console.log("All API calls completed successfully");
+  //         let url, headerKey, detailKey, taxKey;
+
+  //         headerKey = 'PerformaInvoiceheaderData';
+  //         detailKey = 'PerformaInvoicedetailData';
+  //         taxKey = 'PerformaInvoicetaxData';
+  //         url = '/PerformaInvoicePrint';
+
+  //         sessionStorage.setItem(headerKey, LZString.compress(JSON.stringify(headerData)));
+  //         sessionStorage.setItem(detailKey, LZString.compress(JSON.stringify(detailData)));
+  //         sessionStorage.setItem(taxKey, LZString.compress(JSON.stringify(taxData)));
+  //       } else {
+  //         console.log("Failed to fetch some data");
+  //         toast.error("Transaction Number Does Not Exits");
+  //       }
+  //     } catch (error) {
+  //       console.error("Error executing API calls:", error);
+  //     } finally {
+  //       setLoading(false);
+  //     }
+  //   }
+  //   else {
+  //     toast.error("Transaction Number Does Not Exits");
+  //   }
+  // };
+
+  const openPrintWindow = (url, headerKey, detailKey, taxKey, hsnKey) => {
     const openWindow = (targetUrl) => {
-      const printWindow = window.open(targetUrl, '_blank');
+      const printWindow = window.open(targetUrl, "_blank");
       if (printWindow) {
         printWindow.addEventListener("beforeunload", () => {
           sessionStorage.removeItem(headerKey);
           sessionStorage.removeItem(detailKey);
           sessionStorage.removeItem(taxKey);
+          if (hsnKey) {
+            sessionStorage.removeItem(hsnKey);
+          }
           console.log("Session storage cleared after print window closed.");
         });
       }
     };
 
-    if (url === '/TaxInvoicePrint') {
-      for (let i = 1; i <= 3; i++) {
-        openWindow(`${url}?page=${i}`);
+    if (url === "/TaxInvoicePrint") {
+      let targetRoute = "/TaxInvoiceTemplate1";
+
+      if (defaultPrintTemplate && defaultPrintTemplate.trim() !== "") {
+        targetRoute = `/${defaultPrintTemplate.trim()}`;
+      }
+
+      const copiesCount =
+        defaultPrintCopies &&
+        !isNaN(defaultPrintCopies) &&
+        Number(defaultPrintCopies) > 0
+          ? Number(defaultPrintCopies)
+          : 1;
+
+      for (let i = 1; i <= copiesCount; i++) {
+        openWindow(`${targetRoute}?page=${i}`);
       }
     } else {
       openWindow(url);
@@ -458,68 +629,57 @@ const handleTransactionClick = (transactionNo) => {
     }
 
     const transactionNo = selectedRows[0].bill_no;
+    if (!transactionNo) {
+      toast.warning("Please select a valid transaction row");
+      return;
+    }
+
     setLoading(true);
+    try {
+      const headerData = await PrintHeaderData(transactionNo);
+      const detailData = await PrintDetailData(transactionNo);
+      const taxData = await PrintSumTax(transactionNo);
+      const hsnTaxData = await PrintHsnTaxData(transactionNo);
 
-    if (invoicetype === "Tax Invoice") {
-      setLoading(true);
-      try {
-        const headerData = await PrintHeaderData(transactionNo);
-        const detailData = await PrintDetailData(transactionNo);
-        const taxData = await PrintSumTax(transactionNo);
+      if (headerData && detailData && taxData) {
+        console.log("All API calls completed successfully");
 
-        if (headerData && detailData && taxData) {
-          console.log("All API calls completed successfully");
-          let url, headerKey, detailKey, taxKey;
-          headerKey = 'TaxInvoiceheaderData';
-          detailKey = 'TaxInvoicedetailData';
-          taxKey = 'TaxInvoicetaxData';
-          url = '/TaxInvoicePrint';
+        let url, headerKey, detailKey, taxKey, hsnKey;
+
+        if (invoicetype === "Tax Invoice") {
+          headerKey = "TaxInvoiceheaderData";
+          detailKey = "TaxInvoicedetailData";
+          taxKey = "TaxInvoicetaxData";
+          hsnKey = "TaxInvoiceHsnTaxData";
+          url = "/TaxInvoicePrint";
 
           sessionStorage.setItem(headerKey, LZString.compress(JSON.stringify(headerData)));
           sessionStorage.setItem(detailKey, LZString.compress(JSON.stringify(detailData)));
           sessionStorage.setItem(taxKey, LZString.compress(JSON.stringify(taxData)));
-          openPrintWindow(url, headerKey, detailKey, taxKey);
-        } else {
-          console.log("Failed to fetch some data");
-          toast.error("Transaction Number Does Not Exits");
-        }
-      } catch (error) {
-        console.error("Error executing API calls:", error);
-      } finally {
-        setLoading(false);
-      }
-    }
-    else if (invoicetype === "Performa Invoice") {
-      setLoading(true);
-      try {
-        const headerData = await PrintHeaderData(transactionNo);
-        const detailData = await PrintDetailData(transactionNo);
-        const taxData = await PrintSumTax(transactionNo);
-
-        if (headerData && detailData && taxData) {
-          console.log("All API calls completed successfully");
-          let url, headerKey, detailKey, taxKey;
-
-          headerKey = 'PerformaInvoiceheaderData';
-          detailKey = 'PerformaInvoicedetailData';
-          taxKey = 'PerformaInvoicetaxData';
-          url = '/PerformaInvoicePrint';
+          sessionStorage.setItem(hsnKey, LZString.compress(JSON.stringify(hsnTaxData)));
+        } else if (invoicetype === "Proforma Invoice") {
+          headerKey = "PerformaInvoiceheaderData";
+          detailKey = "PerformaInvoicedetailData";
+          taxKey = "PerformaInvoicetaxData";
+          url = "/PerformaInvoicePrint";
 
           sessionStorage.setItem(headerKey, LZString.compress(JSON.stringify(headerData)));
           sessionStorage.setItem(detailKey, LZString.compress(JSON.stringify(detailData)));
           sessionStorage.setItem(taxKey, LZString.compress(JSON.stringify(taxData)));
         } else {
-          console.log("Failed to fetch some data");
-          toast.error("Transaction Number Does Not Exits");
+          toast.error("Transaction Number Does Not Exist");
+          return;
         }
-      } catch (error) {
-        console.error("Error executing API calls:", error);
-      } finally {
-        setLoading(false);
+
+        openPrintWindow(url, headerKey, detailKey, taxKey, hsnKey);
+      } else {
+        console.log("Failed to fetch some data");
+        toast.error("Transaction Number Does Not Exist");
       }
-    }
-    else {
-      toast.error("Transaction Number Does Not Exits");
+    } catch (error) {
+      console.error("Error executing API calls:", error);
+    } finally {
+      setLoading(false);
     }
   };
 
